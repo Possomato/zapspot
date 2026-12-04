@@ -1,0 +1,39 @@
+{
+  "uid": "zapspot_send_whatsapp_text",
+  "type": "workflow-action",
+  "config": {
+    "actionUrl": "https://zapspot-pilot.vercel.app/workflow-actions/send-free-text",
+    "isPublished": true,
+    "supportedClients": [{ "client": "WORKFLOWS" }],
+    "objectTypes": ["0-1"],
+    "inputFields": [
+      {
+        "typeDefinition": { "name": "text", "type": "string", "fieldType": "textarea" },
+        "supportedValueTypes": ["STATIC_VALUE"],
+        "isRequired": true
+      }
+    ],
+    "outputFields": [
+      { "typeDefinition": { "name": "result", "type": "string", "fieldType": "text" } },
+      { "typeDefinition": { "name": "reason", "type": "string", "fieldType": "text" } }
+    ],
+    "labels": {
+      "en": {
+        "actionName": "ZapSpot · Send WhatsApp text",
+        "actionDescription": "Send a text reply while the contact's WhatsApp service window is open.",
+        "actionCardContent": "Send WhatsApp text",
+        "inputFieldLabels": { "text": "Message" },
+        "inputFieldDescriptions": { "text": "Enter the reply to send to the enrolled contact." },
+        "outputFieldLabels": { "result": "Result", "reason": "Reason" }
+      },
+      "pt-br": {
+        "actionName": "ZapSpot · Enviar texto livre no WhatsApp",
+        "actionDescription": "Envia uma resposta de texto enquanto a janela de atendimento do contato estiver aberta.",
+        "actionCardContent": "Enviar texto livre no WhatsApp",
+        "inputFieldLabels": { "text": "Mensagem" },
+        "inputFieldDescriptions": { "text": "Digite a resposta que será enviada ao contato inscrito." },
+        "outputFieldLabels": { "result": "Resultado", "reason": "Motivo" }
+      }
+    }
+  }
+}

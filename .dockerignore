@@ -1,0 +1,10 @@
+*
+!package.json
+!package-lock.json
+!server/
+server/*
+!server/package.json
+!server/tsconfig.json
+!server/src/
+!server/site/
+!server/Dockerfile.vercel

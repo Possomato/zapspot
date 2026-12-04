@@ -1,0 +1,20 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: zapspot
+      POSTGRES_PASSWORD: zapspot
+      POSTGRES_DB: zapspot
+    ports:
+      - "5432:5432"
+    volumes:
+      - zapspot_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zapspot -d zapspot"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  zapspot_postgres_data:

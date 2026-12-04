@@ -1,0 +1,22 @@
+FROM node:24-bookworm-slim AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY server/package.json server/
+RUN npm ci --workspace server
+COPY server/tsconfig.json server/
+COPY server/src server/src
+RUN npm run build --workspace server && npm prune --omit=dev --workspace server
+
+FROM node:24-bookworm-slim
+ENV NODE_ENV=production PORT=3000
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/server/package.json ./server/package.json
+COPY --from=build /app/server/dist ./server/dist
+COPY server/site ./server/site
+USER node
+EXPOSE 3000
+CMD ["node", "server/dist/index.js", "--http-only"]

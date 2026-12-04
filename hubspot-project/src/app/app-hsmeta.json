@@ -1,0 +1,48 @@
+{
+  "uid": "zapspot_app",
+  "type": "app",
+  "config": {
+    "name": "ZapSpot",
+    "logo": "/app/zapspot-logo.png",
+    "description": "Ponte entre o inbox da HubSpot e a WhatsApp Cloud API (Meta).",
+    "distribution": "private",
+    "auth": {
+      "type": "oauth",
+      "redirectUrls": [
+        "https://zapspot-pilot.vercel.app/oauth/callback",
+        "http://localhost:3000/oauth/callback",
+        "http://localhost:3103/oauth/callback",
+        "http://localhost:3104/oauth/callback"
+      ],
+      "requiredScopes": [
+        "oauth",
+        "conversations.custom_channels.read",
+        "conversations.custom_channels.write",
+        "conversations.read",
+        "crm.objects.owners.read",
+        "crm.objects.contacts.read",
+        "crm.objects.contacts.write",
+        "crm.objects.leads.read",
+        "crm.objects.deals.read",
+        "crm.objects.companies.read"
+      ],
+      "optionalScopes": ["files.write"],
+      "conditionallyRequiredScopes": ["crm.schemas.contacts.write", "automation", "conversations.write"]
+    },
+    "permittedUrls": {
+      "fetch": [
+        "https://api.hubapi.com",
+        "https://zapspot-pilot.vercel.app"
+      ],
+      "iframe": [
+        "https://zapspot-pilot.vercel.app"
+      ],
+      "img": ["https://zapspot-pilot.vercel.app"]
+    },
+    "support": {
+      "supportEmail": "gahboni70@gmail.com",
+      "documentationUrl": "https://example.com/docs",
+      "supportUrl": "https://example.com/support"
+    }
+  }
+}

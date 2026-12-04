@@ -1,0 +1,44 @@
+import { ProductPreview } from "./product-preview";
+import { Wordmark } from "./wordmark";
+
+export default function Home() {
+  return (
+    <>
+      <header className="top shell">
+        <Wordmark />
+        <nav aria-label="Navegação principal">
+          <a href="#produto">Produto</a><a href="#instalacao">Instalação</a>
+        </nav>
+        <a className="button small" href="/checkout">Ver assinatura</a>
+      </header>
+      <main>
+        <section className="hero shell">
+          <div className="hero-copy">
+            <p className="eyebrow">WHATSAPP PARA HUBSPOT</p>
+            <h1>O WhatsApp da sua equipe, dentro da <em>HubSpot.</em></h1>
+            <p>Abra a conversa no registro, responda com texto ou mídia e acompanhe quem está esperando atendimento.</p>
+            <p><strong>R$ 199,00 por mês</strong> · plano único</p>
+            <div className="actions">
+              <a className="button" href="/checkout">Ver assinatura</a>
+              <a className="text-link" href="#produto">Ver como funciona</a>
+            </div>
+          </div>
+          <ProductPreview />
+        </section>
+        <section className="product shell" id="produto">
+          <h2>Da conversa ao próximo passo</h2>
+          <div className="features">
+            <article><span className="feature-mark" aria-hidden="true">↔</span><h3>Converse no registro</h3><p>Envie e receba texto, áudio, fotos e documentos pelo card. Acesse a conversa do contato associado a um lead, negócio ou empresa.</p></article>
+            <article><span className="feature-mark" aria-hidden="true">◎</span><h3>Organize por responsável</h3><p>Trabalhe com a carteira de cada atendente e identifique contatos que ainda aguardam resposta.</p></article>
+            <article><span className="feature-mark" aria-hidden="true">⌘</span><h3>Use seus workflows</h3><p>Configure gatilhos e atrasos na HubSpot. Selecione um template aprovado ou envie texto dentro da janela de atendimento.</p></article>
+          </div>
+        </section>
+        <section className="install shell" id="instalacao">
+          <div><h2>Conecte sua conta</h2><p>Comece com a HubSpot. Depois, confira a conexão do seu número de WhatsApp e o estado da instalação.</p></div>
+          <a href="/onboarding" className="button">Iniciar instalação</a>
+        </section>
+      </main>
+      <footer className="shell footer"><Wordmark /><a className="text-link" href="/conta">Minha conta</a></footer>
+    </>
+  );
+}

@@ -1,0 +1,44 @@
+{
+  "uid": "zapspot_send_whatsapp_template",
+  "type": "workflow-action",
+  "config": {
+    "actionUrl": "https://zapspot-pilot.vercel.app/workflow-actions/send-template",
+    "isPublished": true,
+    "supportedClients": [{ "client": "WORKFLOWS" }],
+    "objectTypes": ["0-1"],
+    "inputFields": [
+      {
+        "typeDefinition": {
+          "name": "template",
+          "type": "enumeration",
+          "fieldType": "select",
+          "optionsUrl": "https://zapspot-pilot.vercel.app/workflow-actions/template-options"
+        },
+        "supportedValueTypes": ["STATIC_VALUE"],
+        "isRequired": true
+      }
+    ],
+    "outputFields": [
+      { "typeDefinition": { "name": "result", "type": "string", "fieldType": "text" } },
+      { "typeDefinition": { "name": "reason", "type": "string", "fieldType": "text" } }
+    ],
+    "labels": {
+      "en": {
+        "actionName": "ZapSpot · Send WhatsApp template",
+        "actionDescription": "Send the selected approved WhatsApp template to the enrolled contact.",
+        "actionCardContent": "Send {{template}}",
+        "inputFieldLabels": { "template": "Approved message" },
+        "inputFieldDescriptions": { "template": "Choose an approved template for the enrolled contact." },
+        "outputFieldLabels": { "result": "Result", "reason": "Reason" }
+      },
+      "pt-br": {
+        "actionName": "ZapSpot · Enviar template de WhatsApp",
+        "actionDescription": "Envia o template aprovado selecionado para o contato inscrito.",
+        "actionCardContent": "Enviar {{template}}",
+        "inputFieldLabels": { "template": "Mensagem aprovada" },
+        "inputFieldDescriptions": { "template": "Selecione o template aprovado para o contato inscrito." },
+        "outputFieldLabels": { "result": "Resultado", "reason": "Motivo" }
+      }
+    }
+  }
+}

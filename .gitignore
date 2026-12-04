@@ -1,0 +1,19 @@
+node_modules/
+dist/
+.env
+*.log
+coverage/
+
+# Smoke test local state — real ids/tokens from manual runs against the real APIs, never committed.
+server/scripts/smoke/.local-state.json
+server/scripts/smoke/.local-oauth-tokens.json
+
+# Vercel and Next.js local state
+.vercel/
+.next/
+.env.*
+!.env.example
+
+# Local generated/OS files
+graphify-out/
+.DS_Store

@@ -1,0 +1,17 @@
+{
+  "name": "zapspot",
+  "private": true,
+  "workspaces": [
+    "server"
+  ],
+  "scripts": {
+    "preview:site": "tsx server/scripts/preview-site.ts",
+    "dev": "npm run dev -w server",
+    "build": "npm run build -w server",
+    "test": "npm run test -w server",
+    "migrate:up": "npm run migrate:up -w server",
+    "migrate:down": "npm run migrate:down -w server",
+    "dev:web": "npm --prefix web run dev",
+    "build:web": "npm --prefix web run build"
+  }
+}

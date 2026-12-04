@@ -1,0 +1,16 @@
+{
+  "name": "zapspot-hubspot-cards",
+  "private": true,
+  "scripts": {
+    "typecheck": "tsc --noEmit --strict --skipLibCheck --target es2022 --module esnext --moduleResolution bundler --resolveJsonModule --jsx react-jsx ContactWhatsAppCard.tsx"
+  },
+  "dependencies": {
+    "@hubspot/ui-extensions": "1.2.0",
+    "@remote-ui/react": "5.0.8",
+    "react": "18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "18.3.12",
+    "typescript": "5.6.3"
+  }
+}

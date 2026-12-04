@@ -1,0 +1,10 @@
+**/node_modules/
+**/dist/
+**/.next/
+**/.env*
+**/.local-*
+**/*.log
+.vercel/
+graphify-out/
+docs/
+hubspot-project/

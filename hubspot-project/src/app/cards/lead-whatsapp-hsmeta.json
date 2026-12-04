@@ -1,0 +1,11 @@
+{
+  "uid": "zapspot_lead_whatsapp",
+  "type": "card",
+  "config": {
+    "name": "ZapSpot WhatsApp para Leads",
+    "description": "Conversa de WhatsApp do contato associado ao lead.",
+    "location": "crm.preview",
+    "entrypoint": "/app/cards/ContactWhatsAppCard.tsx",
+    "objectTypes": ["leads"]
+  }
+}

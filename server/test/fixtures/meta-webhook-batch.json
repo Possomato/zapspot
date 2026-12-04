@@ -1,0 +1,66 @@
+{
+  "object": "whatsapp_business_account",
+  "entry": [
+    {
+      "id": "102290129340398",
+      "changes": [
+        {
+          "field": "messages",
+          "value": {
+            "messaging_product": "whatsapp",
+            "metadata": {
+              "display_phone_number": "15550783881",
+              "phone_number_id": "106540352242922"
+            },
+            "contacts": [{ "profile": { "name": "Sheena Nelson" }, "wa_id": "16505551234" }],
+            "messages": [
+              {
+                "from": "16505551234",
+                "id": "wamid.AAAA111",
+                "timestamp": "1760284186",
+                "type": "text",
+                "text": { "body": "First message" }
+              },
+              {
+                "from": "16505551234",
+                "id": "wamid.AAAA222",
+                "timestamp": "1760284187",
+                "type": "text",
+                "text": { "body": "Second message" }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "102290129340398",
+      "changes": [
+        {
+          "field": "messages",
+          "value": {
+            "messaging_product": "whatsapp",
+            "metadata": {
+              "display_phone_number": "15550783881",
+              "phone_number_id": "106540352242922"
+            },
+            "statuses": [
+              {
+                "id": "wamid.AAAA000",
+                "status": "delivered",
+                "timestamp": "1760284190",
+                "recipient_id": "16505551234"
+              },
+              {
+                "id": "wamid.AAAA000",
+                "status": "read",
+                "timestamp": "1760284195",
+                "recipient_id": "16505551234"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

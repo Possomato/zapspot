@@ -1,0 +1,28 @@
+{
+  "type": "OUTGOING_CHANNEL_MESSAGE_CREATED",
+  "portalId": 123456,
+  "channelId": "channel-abc",
+  "eventTimestamp": 1760284186000,
+  "eventId": "event-001",
+  "message": {
+    "id": "msg-001",
+    "type": "MESSAGE",
+    "channelId": "channel-abc",
+    "channelAccountId": "account-001",
+    "conversationsThreadId": "thread-001",
+    "createdAt": 1760284186000,
+    "createdBy": "A-12345",
+    "senders": [{ "senderActorId": "A-12345", "name": "Agent Name" }],
+    "recipients": [{ "deliveryIdentifier": { "type": "HS_PHONE_NUMBER", "value": "+16505551234" } }],
+    "text": "Hello from the HubSpot inbox!",
+    "richText": null,
+    "direction": "OUTGOING",
+    "inReplyToId": null,
+    "truncationStatus": "NOT_TRUNCATED",
+    "status": "SENT",
+    "attachments": []
+  },
+  "channelIntegrationThreadIds": {
+    "INTEGRATION_THREAD_ID": "integration-thread-001"
+  }
+}

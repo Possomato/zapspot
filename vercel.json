@@ -1,0 +1,36 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["iad1"],
+  "services": {
+    "web": { "root": "web/", "framework": "nextjs" },
+    "backend": { "root": ".", "runtime": "container", "entrypoint": "server/Dockerfile.vercel" }
+  },
+  "daemons": {
+    "worker": {
+      "root": ".",
+      "entrypoint": "server/Dockerfile.vercel",
+      "command": ["node", "server/dist/index.js", "--worker-only"],
+      "instances": { "iad1": 1 },
+      "resources": { "requests": { "memory": "1Gi" } },
+      "livenessProbe": { "httpGet": { "port": 3000, "path": "/health" } }
+    }
+  },
+  "rewrites": [
+    { "source": "/checkout/:path*", "destination": { "service": "backend" } },
+    { "source": "/onboarding/:path*", "destination": { "service": "backend" } },
+    { "source": "/conta/:path*", "destination": { "service": "backend" } },
+    { "source": "/oauth/:path*", "destination": { "service": "backend" } },
+    { "source": "/admin/:path*", "destination": { "service": "backend" } },
+    { "source": "/webhooks/:path*", "destination": { "service": "backend" } },
+    { "source": "/workflow-actions/:path*", "destination": { "service": "backend" } },
+    { "source": "/crm/:path*", "destination": { "service": "backend" } },
+    { "source": "/health", "destination": { "service": "backend" } },
+    { "source": "/ready", "destination": { "service": "backend" } },
+    { "source": "/health/sync", "destination": { "service": "backend" } },
+    { "source": "/inbox", "destination": { "service": "backend" } },
+    { "source": "/api/inbox/:path*", "destination": { "service": "backend" } },
+    { "source": "/site/inbox.js", "destination": { "service": "backend" } },
+    { "source": "/site/inbox.css", "destination": { "service": "backend" } },
+    { "source": "/(.*)", "destination": { "service": "web" } }
+  ]
+}

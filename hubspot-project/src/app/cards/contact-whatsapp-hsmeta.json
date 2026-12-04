@@ -1,0 +1,11 @@
+{
+  "uid": "zapspot_contact_whatsapp",
+  "type": "card",
+  "config": {
+    "name": "Zapspot",
+    "description": "Conversa de WhatsApp do contato ou de um contato associado ao negócio ou à empresa.",
+    "location": "crm.record.tab",
+    "entrypoint": "/app/cards/ContactWhatsAppCard.tsx",
+    "objectTypes": ["contacts", "deals", "companies"]
+  }
+}
