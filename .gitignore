@@ -17,3 +17,6 @@ server/scripts/smoke/.local-oauth-tokens.json
 # Local generated/OS files
 graphify-out/
 .DS_Store
+
+# Local operator secrets
+.zapspot-*-key.txt

@@ -92,12 +92,18 @@ primeiro deploy falhou por falta de `HUBSPOT_CHANNEL_WEBHOOK_SECRET`; após incl
 o segundo deploy subiu web, api e worker. A VPS baixou as imagens privadas do
 GHCR e o certificado Let's Encrypt foi emitido. De fora da VPS, `/health`,
 `/ready` e `/health/sync` retornaram 200 e a home 200; o log do worker
-mostra adapters `fake` e nenhum erro. O Inbox web retorna 404 porque
-`ZAPSPOT_INBOX_PORTAL` e `ZAPSPOT_INBOX_USERS` estão vazios na homologação. A
-rede do Postgres continua compartilhada (`dokploy-network`). Próximo passo:
-configurar Inbox na homologação (portal, `HUBSPOT_SITE_ALLOWED_PORTALS` e uma
-chave de atendente de teste) e validar login e leitura do histórico restaurado;
-depois isolar a rede e combinar a janela de corte. O corte
+mostra adapters `fake` e nenhum erro. Para o Inbox, o código exige card, mídia e templates, que só existem com
+Meta e HubSpot em modo `real`. Por decisão do usuário, a API da homologação
+roda em `real` (portal 52159134, app 56758508, usuário HubSpot 100974311
+como atendente; chave guardada só localmente, fora do git) e o worker é
+forçado a `fake` no Compose (também sem card, mídia e Inbox), para que jobs
+copiados não saiam para fora. Após o terceiro deploy, de fora da VPS:
+`/health`, `/ready`, `/health/sync`, `/inbox` e os assets retornaram 200 e
+a sessão sem login 401; o worker registrou adapters `fake`. A API em `real`
+pode enviar template pelo Inbox se alguém usar o botão: não enviar pela
+homologação. A rede do Postgres continua compartilhada (`dokploy-network`).
+Próximo passo: o usuário entrar no Inbox da homologação e validar o
+histórico restaurado; depois isolar a rede e combinar a janela de corte. O corte
 coordenado fica para uma janela combinada. A aplicação continua na
 Vercel; o corte e a validação ponta a ponta na VPS ainda não foram realizados.
 [Plano de migração](superpowers/plans/2026-12-04-full-vps-migration.md).
