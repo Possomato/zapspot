@@ -69,13 +69,17 @@ ensaio ainda estão na VPS e devem ser removidos ao concluir os testes; a chave
 temporária está no mesmo diretório restrito, portanto essa cópia não substitui
 backup externo. O Dokploy recusou build a partir da pasta do usuário; as
 imagens passam a ser geradas fora da VPS. O projeto virou repositório git e
-foi criado o repositório privado `gabrielpossomato-ef/zapspot`, ainda vazio.
-O workflow `.github/workflows/images.yml` publica `zapspot-server` e
-`zapspot-web` (linux/amd64) no GHCR, com digest no resumo da execução. O
-push falhou porque o token do `gh` não tem o escopo `workflow`. Build e
-typecheck do servidor passaram localmente. Próximo passo: renovar o escopo,
-publicar as imagens, fixar os digests no Dokploy com um token só de leitura do
-GHCR, separar o papel da aplicação e a rede e subir em homologação na VPS sem
+foi publicado no repositório privado `Possomato/zapspot` (conta pessoal; o
+repositório local usa essa conta para autor e credencial). O workflow
+`.github/workflows/images.yml` publica `zapspot-server` e `zapspot-web`
+(linux/amd64) no GHCR, com digest no resumo da execução. A primeira execução
+passou nos dois builds. Digests do commit `8d749e0`:
+`ghcr.io/possomato/zapspot-server@sha256:faf9092a11809f19bb1493d5fc7703e21fce0faacd7f112816dd59ebe547aeb1`
+e `ghcr.io/possomato/zapspot-web@sha256:634d17530c959876d8bc202cecf79574e5c7a9bb1997b7769c398ad8155cb09f`.
+Build e typecheck do servidor passaram localmente. As imagens ainda não foram
+baixadas nem executadas na VPS. Próximo passo: cadastrar no Dokploy um token
+só de leitura do GHCR, definir `ZAPSPOT_IMAGE` e `ZAPSPOT_WEB_IMAGE` com esses
+digests, separar o papel da aplicação e a rede e subir em homologação na VPS sem
 trocar a origem. O corte coordenado fica para uma janela combinada. A aplicação continua na
 Vercel; o corte e a validação ponta a ponta na VPS ainda não foram realizados.
 [Plano de migração](superpowers/plans/2026-12-04-full-vps-migration.md).
