@@ -5,15 +5,23 @@ Instagram Direct e Facebook Messenger estão fora desta etapa.
 
 ## Onde paramos
 
-**Piloto integrado em origem estável, 2026-12-04.** A API, o Inbox web e
-o worker estão no projeto de teste da Vercel e usam uma base Neon dedicada.
-A cópia preservou mensagens, anexos e IDs dos eventos do piloto. Antes
-do corte, os conjuntos de IDs no banco local e no Neon coincidiam. O
-build HubSpot nº 58 passou após confirmação da troca de URL das ações
-e usa a origem da Vercel no card, OAuth e workflows. O callback do canal
-HubSpot e os overrides da WABA e do número de teste da Meta foram alterados
-e confirmados por leitura. O callback padrão do app Meta continua no
-endereço anterior. O número e a WABA têm precedência para mensagens.
+**Piloto migrado para a VPS (Dokploy) em 2026-12-04, aceite pendente.** Origem:
+`https://zapspot.pingodeluz.com`. Corte (UTC): worker da Vercel escalado a zero
+às 23:35 (`vercel daemons scale worker iad1=0`; fila vazia, 68 eventos Meta, 5
+HubSpot, 31 mensagens); Neon exportado às 23:36:17 e restaurado em
+`zapspot_piloto` às 23:36:27, com as 10 tabelas principais e os jobs do pg-boss
+idênticos ao Neon por hash de conteúdo; API e worker subiram em modo `real` com
+o papel `zapspot_app`; `/health`, `/ready` e `/health/sync` em 200. Às 23:58:05
+`cutover-callbacks.ts --apply` trocou o `webhookUrl` do canal HubSpot `3718607`
+e os overrides do número e da WABA da Meta, confirmados por leitura. O build
+HubSpot nº 59 (origem da VPS no card, OAuth e workflows) foi implantado no
+portal `52159134`; a confirmação da troca de URL das ações foi feita com
+`hs project deploy --force`. O Neon não recebeu nenhuma escrita na janela. A
+Vercel segue no ar sem worker e sem tráfego; o Neon fica intacto para rollback.
+O callback padrão do app Meta continua num túnel antigo (precedência do número
+e da WABA). **Próximo passo:** aceite real — entrada do WhatsApp no Inbox
+Comercial e no card, resposta até `delivered`, modelo no mesmo thread,
+workflows e anexos. [Roteiro do corte](superpowers/plans/2026-12-04-vps-cutover-runbook.md).
 
 **Local.** Passaram 161 testes com Postgres isolado, build, typechecks e
 verificações sintéticas de atualização do card e do Inbox. O preflight
