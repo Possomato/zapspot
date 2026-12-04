@@ -85,12 +85,19 @@ Postgres) e as variáveis de homologação sem segredos (`META_CLIENT_MODE` e
 domínio `zapspot.pingodeluz.com` → `web:3000` com Let's Encrypt foi criado. No
 Postgres, o papel `zapspot_app` (sem superusuário, sem senha ainda) passou a
 ser dono dos 110 objetos de `public` e `pgboss` em `zapspot_integrado_ensaio`,
-com `CONNECT` revogado de `PUBLIC` nessa base. O deploy ainda não foi feito.
-Pendências: o usuário definir a senha do `zapspot_app` e preencher os segredos
-no Environment; depois, deploy, conferir o pull do registry privado, `/health`,
-`/ready`, `/health/sync`, home e Inbox pelo domínio. A rede do Postgres
-continua compartilhada (`dokploy-network`), e o nome `api` pode colidir com
-outro serviço dessa rede: checar a resolução a partir do `web`. O corte
+com `CONNECT` revogado de `PUBLIC` nessa base. O usuário definiu a senha e
+preencheu os segredos (a Vercel não devolve variáveis sensíveis; vieram do `.env`
+local, e não há confirmação de que a `ENCRYPTION_KEY` é a mesma da Vercel). O
+primeiro deploy falhou por falta de `HUBSPOT_CHANNEL_WEBHOOK_SECRET`; após incluí-la,
+o segundo deploy subiu web, api e worker. A VPS baixou as imagens privadas do
+GHCR e o certificado Let's Encrypt foi emitido. De fora da VPS, `/health`,
+`/ready` e `/health/sync` retornaram 200 e a home 200; o log do worker
+mostra adapters `fake` e nenhum erro. O Inbox web retorna 404 porque
+`ZAPSPOT_INBOX_PORTAL` e `ZAPSPOT_INBOX_USERS` estão vazios na homologação. A
+rede do Postgres continua compartilhada (`dokploy-network`). Próximo passo:
+configurar Inbox na homologação (portal, `HUBSPOT_SITE_ALLOWED_PORTALS` e uma
+chave de atendente de teste) e validar login e leitura do histórico restaurado;
+depois isolar a rede e combinar a janela de corte. O corte
 coordenado fica para uma janela combinada. A aplicação continua na
 Vercel; o corte e a validação ponta a ponta na VPS ainda não foram realizados.
 [Plano de migração](superpowers/plans/2026-12-04-full-vps-migration.md).
