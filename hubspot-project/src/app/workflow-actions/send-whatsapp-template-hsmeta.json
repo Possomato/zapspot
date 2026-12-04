@@ -2,7 +2,7 @@
   "uid": "zapspot_send_whatsapp_template",
   "type": "workflow-action",
   "config": {
-    "actionUrl": "https://zapspot-pilot.vercel.app/workflow-actions/send-template",
+    "actionUrl": "https://zapspot.pingodeluz.com/workflow-actions/send-template",
     "isPublished": true,
     "supportedClients": [{ "client": "WORKFLOWS" }],
     "objectTypes": ["0-1"],
@@ -12,7 +12,7 @@
           "name": "template",
           "type": "enumeration",
           "fieldType": "select",
-          "optionsUrl": "https://zapspot-pilot.vercel.app/workflow-actions/template-options"
+          "optionsUrl": "https://zapspot.pingodeluz.com/workflow-actions/template-options"
         },
         "supportedValueTypes": ["STATIC_VALUE"],
         "isRequired": true
