@@ -9,7 +9,7 @@
     "auth": {
       "type": "oauth",
       "redirectUrls": [
-        "https://zapspot-pilot.vercel.app/oauth/callback",
+        "https://zapspot.pingodeluz.com/oauth/callback",
         "http://localhost:3000/oauth/callback",
         "http://localhost:3103/oauth/callback",
         "http://localhost:3104/oauth/callback"
@@ -32,12 +32,12 @@
     "permittedUrls": {
       "fetch": [
         "https://api.hubapi.com",
-        "https://zapspot-pilot.vercel.app"
+        "https://zapspot.pingodeluz.com"
       ],
       "iframe": [
-        "https://zapspot-pilot.vercel.app"
+        "https://zapspot.pingodeluz.com"
       ],
-      "img": ["https://zapspot-pilot.vercel.app"]
+      "img": ["https://zapspot.pingodeluz.com"]
     },
     "support": {
       "supportEmail": "gahboni70@gmail.com",
