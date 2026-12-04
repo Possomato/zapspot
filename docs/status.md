@@ -76,11 +76,22 @@ repositório local usa essa conta para autor e credencial). O workflow
 passou nos dois builds. Digests do commit `8d749e0`:
 `ghcr.io/possomato/zapspot-server@sha256:faf9092a11809f19bb1493d5fc7703e21fce0faacd7f112816dd59ebe547aeb1`
 e `ghcr.io/possomato/zapspot-web@sha256:634d17530c959876d8bc202cecf79574e5c7a9bb1997b7769c398ad8155cb09f`.
-Build e typecheck do servidor passaram localmente. As imagens ainda não foram
-baixadas nem executadas na VPS. Próximo passo: cadastrar no Dokploy um token
-só de leitura do GHCR, definir `ZAPSPOT_IMAGE` e `ZAPSPOT_WEB_IMAGE` com esses
-digests, separar o papel da aplicação e a rede e subir em homologação na VPS sem
-trocar a origem. O corte coordenado fica para uma janela combinada. A aplicação continua na
+Build e typecheck do servidor passaram localmente. No Dokploy: o registry
+`ghcr.io` foi cadastrado pelo usuário com token só de leitura; o serviço
+Compose "ZapSpot Release" recebeu o Compose de release com os digests acima
+fixados (web, api e worker; api e worker na `dokploy-network` para alcançar o
+Postgres) e as variáveis de homologação sem segredos (`META_CLIENT_MODE` e
+`HUBSPOT_CLIENT_MODE` em `fake`, `PUBLIC_BASE_URL` no domínio da VPS); o
+domínio `zapspot.pingodeluz.com` → `web:3000` com Let's Encrypt foi criado. No
+Postgres, o papel `zapspot_app` (sem superusuário, sem senha ainda) passou a
+ser dono dos 110 objetos de `public` e `pgboss` em `zapspot_integrado_ensaio`,
+com `CONNECT` revogado de `PUBLIC` nessa base. O deploy ainda não foi feito.
+Pendências: o usuário definir a senha do `zapspot_app` e preencher os segredos
+no Environment; depois, deploy, conferir o pull do registry privado, `/health`,
+`/ready`, `/health/sync`, home e Inbox pelo domínio. A rede do Postgres
+continua compartilhada (`dokploy-network`), e o nome `api` pode colidir com
+outro serviço dessa rede: checar a resolução a partir do `web`. O corte
+coordenado fica para uma janela combinada. A aplicação continua na
 Vercel; o corte e a validação ponta a ponta na VPS ainda não foram realizados.
 [Plano de migração](superpowers/plans/2026-12-04-full-vps-migration.md).
 
