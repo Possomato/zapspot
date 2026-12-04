@@ -102,10 +102,21 @@ copiados não saiam para fora. Após o terceiro deploy, de fora da VPS:
 a sessão sem login 401; o worker registrou adapters `fake`. A API em `real`
 pode enviar template pelo Inbox se alguém usar o botão: não enviar pela
 homologação. A rede do Postgres continua compartilhada (`dokploy-network`).
-Próximo passo: o usuário entrar no Inbox da homologação e validar o
-histórico restaurado; depois isolar a rede e combinar a janela de corte. O corte
-coordenado fica para uma janela combinada. A aplicação continua na
-Vercel; o corte e a validação ponta a ponta na VPS ainda não foram realizados.
+O teste do Inbox web foi dispensado pelo usuário: o que importa é a HubSpot.
+**Corte preparado em 2026-12-04, não executado.** O branch `cutover/vps-origin`
+troca a origem do app HubSpot nos quatro manifestos; `verify-hubspot-origin.ts`
+e `hs project validate --account 52159134` passaram, sem upload. O script
+`server/scripts/smoke/cutover-callbacks.ts` leu o estado real: canal HubSpot
+`3718607` e overrides do número e da WABA na Vercel; callback padrão do app
+Meta num túnel antigo, sem efeito pela precedência. A VPS respondeu 200 ao
+desafio de verificação da Meta. O `.env` do corte foi montado localmente, fora
+do git, a partir da mesma fonte usada para configurar a Vercel; a
+`ENCRYPTION_KEY` coincide. O worker da Vercel para com `vercel daemons scale
+worker iad1=0` (CLI recente). HubSpot, Meta e Vercel seguem intocados. Próximo
+passo: combinar a janela e seguir o roteiro do corte. A rede exclusiva do
+Postgres fica para depois do aceite (o Postgres do Dokploy roda como serviço
+Swarm e exige rede overlay `attachable`).
+[Roteiro do corte](superpowers/plans/2026-12-04-vps-cutover-runbook.md) ·
 [Plano de migração](superpowers/plans/2026-12-04-full-vps-migration.md).
 
 **Card do CRM recuperado no portal de teste em 2026-12-04.** O túnel anterior
