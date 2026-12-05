@@ -679,10 +679,12 @@ até nova autorização do mesmo número.
   [meta-app-review.md](meta-app-review.md). No app Meta faltam as URLs de
   privacidade, termos, exclusão de dados e site. Rascunhos de `/privacidade`
   (com a seção `#exclusao-de-dados`) e `/termos` escritos em 2026-12-05
-  (`web/app/(legal)/`, links no rodapé, build local ok). **Não publicados:**
-  o Boni precisa revisar o texto e preencher os campos entre colchetes (razão
-  social, CNPJ, endereço, prazos, reembolso, foro, hospedagem). Não existe
-  rotina de exclusão automática; a política promete exclusão manual por pedido.
+  (`web/app/(legal)/`, links no rodapé, build local ok). Campos preenchidos
+  com o Boni como pessoa física (sem CNPJ por enquanto), exclusão em 30 dias,
+  sem reembolso de período pago, responsabilidade limitada a 12 meses.
+  **Não publicados** até o Boni aprovar o texto. Não existe rotina de exclusão
+  automática; a política promete exclusão manual por pedido. A verificação da
+  empresa na Meta deve exigir CNPJ: segue como bloqueio do App Review.
 
 [Plano de implementação](superpowers/plans/2026-12-05-public-onboarding.md) ·
 [Arquitetura do OAuth](architecture.md#oauth) ·

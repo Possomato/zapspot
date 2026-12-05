@@ -1,16 +1,15 @@
 export const metadata = { title: "Política de Privacidade" };
 
-// DRAFT: fill in every [bracketed] field and have it legally reviewed before publishing.
 const support = "mailto:gahboni70@gmail.com";
 
 export default function Privacy() {
   return (
     <>
       <h1>Política de Privacidade</h1>
-      <p>Última atualização: [DATA]. Esta política explica como o ZapSpot trata dados pessoais ao conectar o WhatsApp Business da sua empresa à HubSpot.</p>
+      <p>Última atualização: 5 de dezembro de 2026. Esta política explica como o ZapSpot trata dados pessoais ao conectar o WhatsApp Business da sua empresa à HubSpot.</p>
 
       <h2>Quem somos</h2>
-      <p>O ZapSpot é oferecido por [RAZÃO SOCIAL], CNPJ [CNPJ], com sede em [ENDEREÇO] (&quot;ZapSpot&quot;, &quot;nós&quot;). Contato sobre privacidade: <a className="text-link" href={support}>e-mail do suporte</a>.</p>
+      <p>O ZapSpot é oferecido por Gabriel Bonifacio Possomato, pessoa física, com contato em Iperó/SP (&quot;ZapSpot&quot;, &quot;nós&quot;). Contato sobre privacidade: <a className="text-link" href={support}>e-mail do suporte</a>.</p>
 
       <h2>Nosso papel</h2>
       <p>Para os dados da conta da empresa cliente (quem instala e administra o ZapSpot), somos controladores. Para as conversas e os dados dos contatos que a empresa atende pelo WhatsApp, atuamos como operadores, seguindo as instruções da empresa cliente, que é a controladora desses dados nos termos da LGPD (Lei 13.709/2018).</p>
@@ -28,13 +27,13 @@ export default function Privacy() {
       <p>Usamos esses dados apenas para prestar o serviço contratado: entregar no Inbox e no CRM da HubSpot as mensagens recebidas pelo WhatsApp, enviar pelo WhatsApp as respostas, os modelos e as automações configuradas pela empresa, sincronizar arquivos de mídia, cobrar a assinatura e dar suporte. Não vendemos dados pessoais nem os usamos para publicidade.</p>
 
       <h2>Com quem compartilhamos</h2>
-      <p>Somente com os fornecedores necessários ao serviço: Meta (WhatsApp Business Platform), HubSpot (CRM e Inbox da própria empresa cliente), Stripe (pagamentos) e [PROVEDOR DE HOSPEDAGEM] (servidores). Também podemos compartilhar dados quando a lei ou uma ordem de autoridade competente exigir.</p>
+      <p>Somente com os fornecedores necessários ao serviço: Meta (WhatsApp Business Platform), HubSpot (CRM e Inbox da própria empresa cliente), Stripe (pagamentos) e o provedor de servidores em nuvem (VPS) que hospeda o ZapSpot. Também podemos compartilhar dados quando a lei ou uma ordem de autoridade competente exigir.</p>
 
       <h2>Segurança</h2>
       <p>Os tokens de acesso da HubSpot e da Meta são guardados criptografados (AES-256-GCM). As comunicações usam HTTPS e as notificações da Meta são validadas por assinatura. O acesso aos servidores é restrito à equipe responsável.</p>
 
       <h2>Por quanto tempo guardamos</h2>
-      <p>Guardamos os dados enquanto a empresa cliente mantiver o ZapSpot ativo. Depois do cancelamento ou da desinstalação, excluímos os dados em até [PRAZO] dias, salvo o que a lei exigir manter. As mensagens que já estiverem na HubSpot ficam sob controle da empresa cliente na própria HubSpot.</p>
+      <p>Guardamos os dados enquanto a empresa cliente mantiver o ZapSpot ativo. Depois do cancelamento ou da desinstalação, excluímos os dados em até 30 dias, salvo o que a lei exigir manter. As mensagens que já estiverem na HubSpot ficam sob controle da empresa cliente na própria HubSpot.</p>
 
       <h2 id="exclusao-de-dados">Exclusão de dados</h2>
       <p>Para pedir a exclusão dos seus dados:</p>
@@ -43,7 +42,7 @@ export default function Privacy() {
         <li><strong>Contato atendido pelo WhatsApp</strong><span>Fale primeiro com a empresa que conversou com você, que é a controladora dos seus dados. Se preferir, escreva ao suporte informando o número de telefone; repassamos o pedido à empresa e excluímos os dados que guardamos em nome dela.</span></li>
         <li><strong>Usuário que entrou com o Facebook</strong><span>Remova o ZapSpot em Configurações do Facebook &gt; Apps e sites e escreva ao suporte pedindo a exclusão dos dados ligados à sua conta.</span></li>
       </ol>
-      <p>Respondemos pedidos de exclusão em até [PRAZO] dias.</p>
+      <p>Respondemos pedidos de exclusão em até 30 dias.</p>
 
       <h2>Seus direitos</h2>
       <p>Você pode pedir confirmação do tratamento, acesso, correção, portabilidade, informação sobre compartilhamento e exclusão, nos termos da LGPD. Escreva ao <a className="text-link" href={support}>suporte</a>. Também pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD).</p>
