@@ -515,6 +515,16 @@ O botão abriu a seleção de contas real da HubSpot para o app de teste.
 A troca de código e a tela pós-autorização foram verificadas com doubles.
 O modo local de demonstração está disponível via `npm run preview:site`.
 
+**Onboarding público (2026-12-04, só plano, nenhum código mudou).** O
+[plano de implementação](superpowers/plans/2026-12-05-public-onboarding.md)
+cobre: instalação aberta, provisionamento de propriedades e pasta por tenant,
+Embedded Signup da Meta, escolha de inbox, checklist do card e suspensão por
+revogação. Bloqueios externos: decidir o tier (a doc dos custom channels diz
+Enterprise), verificação do negócio e App Review da Meta, `config_id` do
+Facebook Login for Business, callback padrão do app Meta ainda no túnel antigo e
+AUP da HubSpot para a distribuição `marketplace`, que permite até 25 instalações
+sem listagem. **Próximo passo:** Tarefa 1 do plano.
+
 ### Hospedagem na Vercel
 
 O [piloto ZapSpot](https://zapspot-pilot.vercel.app) está publicado em projeto
