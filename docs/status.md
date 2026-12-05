@@ -49,7 +49,27 @@ texto, modelo e anexos pelo card, as duas ações de workflow e o catálogo.
 com assinatura válida, processados; o worker baixou os arquivos e gravou os
 anexos privados; o card mostrou os três. Como previsto no desenho atual, a
 mídia recebida não é publicada no Inbox Comercial (mensagem `inbound` fica
-`queued`, sem ID da HubSpot). **Aceite da VPS concluído.** **Próximo passo:**
+`queued`, sem ID da HubSpot). **Aceite da VPS concluído.**
+
+**Mídia no Inbox Comercial, 2026-12-05 (commit `e351c4e`, imagem do servidor
+`sha256:c347fe82…`).** Foto, PDF e áudio recebidos agora sobem como arquivo
+privado na Files API da HubSpot (pasta "ZapSpot WhatsApp", ID `229542415449`) e
+são publicados no thread com anexo `FILE` (`IMAGE`, `AUDIO`/`VOICE_RECORDING`,
+`OTHER`); a legenda vira o texto. Anexos enviados pelo card (não só voz) usam o
+mesmo caminho no espelhamento de saída. Retentativas não reenviam arquivo nem
+mensagem. O ID da pasta está no `environment` da API e do worker no Compose do
+Dokploy (não no `.env`). O escopo opcional `files.write` precisou ser liberado
+pelo admin do portal em Aplicativos aprovados → ZapSpot → Permissões de dados e
+reautorizado em `/oauth/install`; concedido às 00:54 UTC. **Local:** 167 testes
+com Postgres descartável, typecheck e build. **Ponta a ponta no portal de
+teste:** imagem, PDF e áudio do card (00:20–00:21) apareceram no Inbox com
+prévia, cartão de PDF e player; foto e PDF recebidos às 01:07 foram publicados
+(`delivered`, com ID da HubSpot e do arquivo) e aparecem no thread. A HubSpot
+aceitou arquivo privado e texto vazio com anexo (a doc não dizia). Áudio
+recebido usa o mesmo caminho e não foi reenviado neste teste, a pedido do
+usuário. Mídias recebidas antes do deploy (00:24 e 28/11) e saídas do card de
+28/11 não foram republicadas. Vídeo não é suportado (só imagem, áudio e PDF).
+**Próximo passo:**
 limpeza do roteiro (transferência, base de ensaio, depois Vercel e Neon) e o
 alerta externo. [Roteiro do corte](superpowers/plans/2026-12-04-vps-cutover-runbook.md).
 
