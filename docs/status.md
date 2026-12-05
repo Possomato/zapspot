@@ -45,7 +45,11 @@ bem-sucedida" nos dois. Pelo card saíram imagem PNG, PDF e áudio Opus sintéti
 com assinatura válida, processados; 15 jobs concluídos, sem falha; 40 wamids
 sem duplicata. **Aceitos na VPS:** entrada, resposta pelo Inbox Comercial,
 texto, modelo e anexos pelo card, as duas ações de workflow e o catálogo.
-Falta mídia de entrada (precisa do celular do usuário). **Próximo passo:**
+Às 00:24 o usuário enviou foto, PDF e áudio pelo WhatsApp: três eventos Meta
+com assinatura válida, processados; o worker baixou os arquivos e gravou os
+anexos privados; o card mostrou os três. Como previsto no desenho atual, a
+mídia recebida não é publicada no Inbox Comercial (mensagem `inbound` fica
+`queued`, sem ID da HubSpot). **Aceite da VPS concluído.** **Próximo passo:**
 limpeza do roteiro (transferência, base de ensaio, depois Vercel e Neon) e o
 alerta externo. [Roteiro do corte](superpowers/plans/2026-12-04-vps-cutover-runbook.md).
 
