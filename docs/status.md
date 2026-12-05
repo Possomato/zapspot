@@ -698,7 +698,12 @@ até nova autorização do mesmo número.
   o portal em `HUBSPOT_SITE_ALLOWED_PORTALS`. Ficam presos ao portal do
   piloto: ação de workflow de template (`HUBSPOT_WORKFLOW_TEMPLATE_PILOT_PORTAL`)
   e o espelho no Inbox das mensagens enviadas pelo card. O Boni decidiu não
-  mudar isso agora. Não existe rotina de exclusão
+  mudar isso agora. **Correção (pesquisa de 2026-12-05):** a Meta descontinuou
+  o modelo On-Behalf-Of (último onboarding em 2025-09-29) e os termos proíbem
+  revender a plataforma; hospedar número de cliente na WABA da Inob não deve
+  ser usado. Pessoa física não passa na verificação; caminho recomendado:
+  abrir SLU/EI no Simples (MEI não cobre software). Detalhes no relatório
+  local `reports/Verificação Meta sem CNPJ.md` (não versionado). Não existe rotina de exclusão
   automática; a política promete exclusão manual por pedido. A verificação da
   empresa na Meta deve exigir CNPJ: segue como bloqueio do App Review.
 
@@ -829,6 +834,71 @@ e [onboarding Meta](https://developers.facebook.com/documentation/business-messa
   [roteiro](../server/scripts/smoke/README.md#espelhamento-de-texto-na-caixa-de-entrada).
 
 ## Avaliação de produto — 2026-11-30
+
+**WhatsApp nativo como alternativa, 2026-12-05.** A documentação da Conversations
+API `2026-09` exclui explicitamente o envio pelo WhatsApp conectado à HubSpot.
+O cliente pode conectar o próprio número pelo fluxo da HubSpot, sem depender do
+App Review do app Meta do ZapSpot. O número continua sujeito aos requisitos da
+Meta. Atendimento humano, mídia e workflows de templates podem rodar na HubSpot.
+O envio a partir do card e do Inbox web, assim como o workflow de texto livre,
+continuam dependendo de uma API de mensageria externa ao canal nativo. O card
+pode ser avaliado para leitura com `conversations.read` e `conversation.newMessage`.
+A disponibilidade efetiva de anexos, autoria e recibos por mensagem nativa segue
+sem teste. No Help Desk, o guia de roteamento direto ao proprietário exige
+cookie. Um workflow de atribuição é outra opção documentada, sujeito à
+associação do contato, permissões de ticket e aceite com usuários distintos.
+
+**Alternativa para manter o envio pelo ZapSpot.** A 360dialog documenta até
+três números para parceiros ainda sem registro de Tech Provider, enquanto o guia
+de entrada do programa lista esse registro como pré-requisito. A elegibilidade
+deste piloto depende de confirmação da 360dialog. A Twilio exige o programa
+para ISVs que integram clientes. A Meta mantém verificação da empresa e App
+Review no fluxo do próprio app, inclusive com Solution Partner.
+
+**Recorte comercial e próximo teste.** Para vendas e prospecção, comparar o Inbox
+de Conversas e os registros de Contato e Negócio com o Inbox web do ZapSpot.
+A HubSpot permite restringir a caixa a usuários ou equipes e atribuir conversas.
+O isolamento por proprietário do contato ainda precisa de teste. As sequências
+nativas oferecem tarefa manual e o envio automático de templates acontece em
+workflows. O primeiro contato iniciado pela empresa exige consentimento e
+template aprovado pela Meta. No segundo portal, com número separado, dois
+vendedores e um gestor, testar primeiro contato, retorno após 24 h, troca de
+responsável, acesso direto ao histórico e acompanhamento no negócio. Confirmar
+elegibilidade na 360dialog antes de implementar um adapter. Evidência documental
+e revisão de código, sem testes locais, chamadas autenticadas ou ponta a ponta.
+[Inbox de Conversas](https://knowledge.hubspot.com/inbox/set-up-the-conversations-inbox#create-a-new-inbox) ·
+[Sequências](https://knowledge.hubspot.com/sequences/create-and-edit-sequences) ·
+[Política do WhatsApp](https://whatsappbusiness.com/policy/) ·
+[Conversations API](https://developers.hubspot.com/docs/api-reference/latest/conversations/conversations/guide#send-messages-to-threads) ·
+[Templates](https://knowledge.hubspot.com/templates/use-whatsapp-message-templates-in-hubspot) ·
+[Roteamento](https://knowledge.hubspot.com/help-desk/route-tickets-in-help-desk#setup-automatic-ticket-assignment-for-whatsapp-channels) ·
+[Meta Tech Provider](https://developers.facebook.com/documentation/business-messaging/whatsapp/solution-providers/get-started-for-tech-providers) ·
+[Limite da 360dialog](https://docs.360dialog.com/partner/get-started/tech-provider-program) ·
+[Pré-requisitos da 360dialog](https://docs.360dialog.com/partner/get-started/quickstarts/get-started-as-a-partner) ·
+[Twilio ISV](https://www.twilio.com/docs/whatsapp/isv/tech-provider-program/integration-guide).
+
+**Propriedades do WhatsApp sem ZapSpot, 2026-12-05.** O Inbox nativo tem campos
+por conversa para primeira e última entrada, primeira resposta humana, última
+resposta e direção da última mensagem. Workflows de Conversas podem atualizar
+propriedades do Contato associado. No Contato, a janela pode ser calculada pela
+última entrada mais 24 horas. O tempo de primeira resposta documentado pela
+HubSpot segue a lógica de atribuição, enquanto o ZapSpot mede da primeira
+entrada à primeira resposta humana. A direção nativa considera comentários e
+o ZapSpot ignora automações no estado de espera. Não foi encontrado recurso
+sem código para consolidar as dez últimas mensagens em um campo. O histórico
+continua disponível na timeline do Contato quando há associação.
+
+**Próxima prova das propriedades.** Checagem documental, sem chamadas
+autenticadas. No portal de teste, filtrar a conversa nativa por WhatsApp e
+testar o espelhamento das datas para o Contato com duas entradas seguidas,
+resposta do vendedor, comentário interno e novo thread. Confirmar reinscrição,
+precisão de hora e atribuição ao Contato antes de copiar para o Negócio.
+O gatilho de Contato de resposta WhatsApp só cobre resposta explícita ao
+template ou botão de resposta rápida.
+[Campos de Conversas](https://knowledge.hubspot.com/inbox/hubspots-conversations-properties) ·
+[Ações de workflow](https://knowledge.hubspot.com/workflows/choose-your-workflow-actions#crm-actions) ·
+[Gatilhos](https://knowledge.hubspot.com/workflows/set-event-enrollment-triggers) ·
+[Cálculos](https://knowledge.hubspot.com/properties/create-calculation-properties).
 
 Em 2026-12-04, Boni confirmou o Inbox web do ZapSpot como tela principal dos vendedores.
 O MVP usa o proprietário do contato na HubSpot para a carteira. O Inbox da HubSpot pode
