@@ -616,7 +616,7 @@ até nova autorização do mesmo número.
   `52417637`) instalam sem allowlist. Local: 188 testes, typecheck e `hs project
   validate`. A chave de desenvolvedor do `.env` é do portal `52159134` e a API
   recusa usá-la com o app novo.
-- **Piloto trocado para o app `65318019`, 2026-12-05; regressão pendente.**
+- **Piloto trocado para o app `65318019`, 2026-12-05; regressão aprovada.**
   Canal customizado do app novo registrado com a chave de desenvolvedor da
   `52159124` e `webhookUrl` da VPS: canal **`4089079`** (o `3718607` era do app
   antigo). Postgres, numa transação: tenant do `52159134` apontado para o app
@@ -636,10 +636,18 @@ até nova autorização do mesmo número.
   `1-281111581`, mesmo template) usam as ações do app novo; o seletor de
   modelos carregou pelo app novo. `.env` local: `HUBSPOT_DEV_ACCOUNT_API_KEY`
   e `HUBSPOT_NEW_CLIENT_SECRET` (nomes só; valores fora do git).
-  **Falta:** regressão (entrada pelo canal `4089079`, resposta pelo Inbox,
-  envio pelo card, as duas ações de workflow, confirmando o callback de modelo
-  com `workflows.all.*`), depois desinstalar o app antigo `56758508` do
-  `52159134`. Em seguida, a Tarefa 15 no portal `52417637`.
+  **Regressão ponta a ponta (piloto, número real do Boni):** entrada de texto
+  chegou ao Inbox Comercial pelo canal `4089079`, numa conversa nova (a troca
+  de canal abre outra conversa, sem proprietário, visível em "Tudo aberto"; a
+  antiga fica com o histórico); envio pelo card, resposta pelo Inbox e as duas
+  ações de workflow (texto e modelo) aceitas pela Meta e recebidas no
+  celular. Os dois jobs `workflow-template-send` concluíram, e o worker só
+  conclui depois de a HubSpot aceitar o callback `/complete`: **os escopos
+  `workflows.all.*` bastam para o callback**, sem o legado `automation`.
+  Nenhum job falhou. Depois disso, o app antigo `56758508` foi desinstalado do
+  `52159134`; só o `65318019` segue instalado. **Próximo passo:** Tarefa 15 no
+  portal `52417637` (instalação aberta pelo site, provisionamento, Embedded
+  Signup com outro número de teste, Inbox, desinstalar/reinstalar).
 
 [Plano de implementação](superpowers/plans/2026-12-05-public-onboarding.md) ·
 [Arquitetura do OAuth](architecture.md#oauth) ·
