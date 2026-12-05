@@ -687,7 +687,7 @@ até nova autorização do mesmo número.
   (server inalterado): `/privacidade`, `/termos` e `/` respondem 200, a âncora
   `#exclusao-de-dados` e os links do rodapé estão no ar, `/ready` 200. As quatro URLs
   (privacidade, termos, exclusão de dados e site) foram salvas no app Meta e
-  conferidas na página. Faltam ícone e categoria do app; próximo bloqueio é a
+  conferidas na página. Ícone e categoria (Negócio e Páginas) também salvos; próximo bloqueio é a
   verificação da empresa, que deve exigir CNPJ. Não existe rotina de exclusão
   automática; a política promete exclusão manual por pedido. A verificação da
   empresa na Meta deve exigir CNPJ: segue como bloqueio do App Review.
