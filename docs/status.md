@@ -19,8 +19,10 @@ portal `52159134`; a confirmação da troca de URL das ações foi feita com
 `hs project deploy --force`. O Neon não recebeu nenhuma escrita na janela. A
 Vercel segue no ar sem worker e sem tráfego; o Neon fica intacto para rollback.
 O callback padrão do app Meta continua num túnel antigo (precedência do número
-e da WABA). **Próximo passo:** aceite real — entrada do WhatsApp no Inbox
-Comercial e no card, resposta até `delivered`, modelo no mesmo thread,
+e da WABA). **Aceite, 2026-12-05 00:02 UTC:** uma entrada real do WhatsApp chegou
+pela VPS (evento Meta com assinatura válida, processado; mensagem `inbound`
+publicada no Inbox Comercial, um job concluído, sem duplicata) e o usuário a
+viu no Inbox Comercial. **Próximo passo:** completar o aceite — resposta até `delivered`, modelo no mesmo thread,
 workflows e anexos. [Roteiro do corte](superpowers/plans/2026-12-04-vps-cutover-runbook.md).
 
 **Local.** Passaram 161 testes com Postgres isolado, build, typechecks e
