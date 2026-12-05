@@ -19,6 +19,7 @@ function buildWorker(now: Date) {
     hubspotChannelAccountId: HUBSPOT_CHANNEL_ACCOUNT_ID,
     phoneNumberId: "106540352242922",
   };
+  const metaClient = new FakeMetaClient();
   const deps = {
     channelRouting: new InMemoryChannelRoutingDirectory([routing]),
     contacts: new InMemoryContactRepository(),
@@ -26,7 +27,8 @@ function buildWorker(now: Date) {
     messages: new InMemoryMessageRepository(),
     eventStore: new InMemoryWebhookEventStore(),
     hubSpotClient: new FakeHubSpotClient(),
-    metaClient: new FakeMetaClient(),
+    metaClient,
+    metaClientFor: async () => metaClient,
     now: () => now,
   };
   return { worker: createHubSpotChannelWorker(deps), deps, routing };

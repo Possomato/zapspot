@@ -1,3 +1,4 @@
+import { TenantRevokedError } from "../ports/hubspot-token-store.js";
 import type { ProcessInboundTextMessageDeps } from "../application/process-inbound-text-message.js";
 import { processInboundTextMessage } from "../application/process-inbound-text-message.js";
 import type { WebhookEventStore } from "../ports/webhook-event-store.js";
@@ -70,7 +71,7 @@ export function createMetaInboundWorker(
         }
         await deps.eventStore.markMetaEventProcessed(data.eventId);
       } catch (error) {
-        errors.push(error);
+        if (!(error instanceof TenantRevokedError)) errors.push(error);
         const message = error instanceof Error ? error.message : String(error);
         await deps.eventStore.markMetaEventError(data.eventId, message);
       }

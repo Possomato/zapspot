@@ -4,6 +4,7 @@ export interface HubSpotOAuthClientOptions {
   clientId: string;
   clientSecret: string;
   redirectUri: string;
+  apiVersion?: string;
 }
 
 export interface HubSpotTokens {
@@ -26,12 +27,17 @@ interface OAuthErrorBody {
   error?: string;
   error_description?: string;
   message?: string;
+  status?: string;
+}
+
+export class HubSpotRefreshRejectedError extends Error {
+  constructor() { super("HubSpot rejected the saved refresh grant"); }
 }
 
 /**
  * Real adapter for HubSpot's OAuth token endpoint. Confirmed at
  * developers.hubspot.com/docs/api/oauth/tokens: both grants POST
- * application/x-www-form-urlencoded to /oauth/v1/token; the response uses snake_case
+ * application/x-www-form-urlencoded to the configured token endpoint; the response uses snake_case
  * (access_token/refresh_token/expires_in). NOT confirmed: whether a refresh call returns a
  * new refresh_token or echoes the same one back (the docs only show a sample response for the
  * authorization_code exchange) — handled defensively below (see `refreshAccessToken`).
@@ -71,7 +77,7 @@ export class HubSpotOAuthClient {
       ...extraFields,
     });
 
-    const response = await fetch(`${this.baseUrl}/oauth/v1/token`, {
+    const response = await fetch(`${this.baseUrl}/oauth/${this.options.apiVersion ?? "v1"}/token`, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body,
@@ -80,6 +86,10 @@ export class HubSpotOAuthClient {
 
     if (!response.ok) {
       const errorBody = (await response.json().catch(() => null)) as OAuthErrorBody | null;
+      if (extraFields.grant_type === "refresh_token" && response.status === 400 &&
+          (errorBody?.error === "invalid_grant" || errorBody?.status === "BAD_REFRESH_TOKEN")) {
+        throw new HubSpotRefreshRejectedError();
+      }
       const message = errorBody?.error_description ?? errorBody?.message ?? errorBody?.error ?? "(no error body)";
       throw new Error(`HubSpot OAuth token request failed: HTTP ${response.status} — ${message}`);
     }

@@ -4,7 +4,7 @@ import type { ContactRepository } from "../ports/contact-repository.js";
 import type { ConversationRepository } from "../ports/conversation-repository.js";
 import type { HubSpotClient } from "../ports/hubspot-client.js";
 import type { MessageRepository } from "../ports/message-repository.js";
-import type { MetaClient } from "../ports/meta-client.js";
+import { MetaConnectionRevokedError, type MetaClient } from "../ports/meta-client.js";
 
 export interface ProcessOutboundTextMessageDeps {
   channelRouting: ChannelRoutingDirectory;
@@ -12,11 +12,12 @@ export interface ProcessOutboundTextMessageDeps {
   conversations: ConversationRepository;
   messages: MessageRepository;
   hubSpotClient: HubSpotClient;
-  metaClient: MetaClient;
+  metaClientFor: (tenantId: string, phoneNumberId: string) => Promise<MetaClient>;
   now?: () => Date;
 }
 
 export interface OutboundTextMessageInput {
+  tenantId?: string;
   hubspotChannelAccountId: string;
   /** HubSpot's own message id (payload.message.id) — used as our idempotency key since
    * OUTGOING_CHANNEL_MESSAGE_CREATED carries no separate idempotency field. */
@@ -50,7 +51,7 @@ export async function processOutboundTextMessage(
   deps: ProcessOutboundTextMessageDeps,
   input: OutboundTextMessageInput,
 ): Promise<ProcessOutboundTextMessageResult> {
-  const routing = await deps.channelRouting.findByHubSpotChannelAccountId(input.hubspotChannelAccountId);
+  const routing = await deps.channelRouting.findByHubSpotChannelAccountId(input.hubspotChannelAccountId, input.tenantId);
   if (!routing) {
     return { status: "skipped", reason: "unknown_channel_account" };
   }
@@ -78,11 +79,18 @@ export async function processOutboundTextMessage(
     return { status: "failed", messageId: claim.id, reason: "window_closed" };
   }
 
-  const { wamid } = await deps.metaClient.sendTextMessage({
-    phoneNumberId: routing.phoneNumberId,
-    to: input.recipientPhoneE164,
-    body: input.text,
-  });
+  const client = await deps.metaClientFor(routing.tenantId, routing.phoneNumberId);
+  let wamid: string;
+  try {
+    ({ wamid } = await client.sendTextMessage({
+      phoneNumberId: routing.phoneNumberId,
+      to: input.recipientPhoneE164,
+      body: input.text,
+    }));
+  } catch (error) {
+    if (error instanceof MetaConnectionRevokedError) await deps.messages.markOutboundFailed(claim.id, "meta_revoked");
+    throw error;
+  }
 
   await deps.messages.markOutboundSent(claim.id, wamid);
 

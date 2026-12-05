@@ -6,7 +6,7 @@ export class PostgresTenantDirectory implements TenantDirectory {
 
   async findByPortalId(hubspotPortalId: number): Promise<Tenant | null> {
     const result = await this.pool.query<{ id: string; hubspot_portal_id: string }>(
-      `select id, hubspot_portal_id from tenants where hubspot_portal_id = $1`,
+      `select id, hubspot_portal_id from tenants where hubspot_portal_id = $1 and status = 'active'`,
       [hubspotPortalId],
     );
     const row = result.rows[0];

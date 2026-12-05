@@ -1,7 +1,7 @@
 import type { Pool, PoolClient } from "pg";
 import { encrypt } from "../../crypto/aes-gcm.js";
 import type { Env } from "../../config/env.js";
-import type { SiteOnboarding } from "../../routes/zapspot-site.js";
+import type { SiteOnboarding, SiteSetupStatus } from "../../routes/zapspot-site.js";
 import { HubSpotOAuthClient } from "./hubspot-oauth-client.js";
 
 // Keep in sync with config.auth.requiredScopes in the HubSpot app manifest.
@@ -32,7 +32,9 @@ export function buildSiteOnboarding(
     "crm.schemas.deals.write", "automation", "conversations.write"] : pilotScopes;
   const optionalScopes = openInstall ? ["files.write", "files.read"]
     : env.ZAPSPOT_INBOX_AUDIO_MIRROR_FOLDER_ID ? ["files.write"] : undefined;
-  const client = new HubSpotOAuthClient({ clientId: env.HUBSPOT_CLIENT_ID, clientSecret: signingSecret, redirectUri });
+  const client = new HubSpotOAuthClient({
+    clientId: env.HUBSPOT_CLIENT_ID, clientSecret: signingSecret, redirectUri, apiVersion: env.HUBSPOT_OAUTH_API_VERSION,
+  });
 
   return {
     clientId: env.HUBSPOT_CLIENT_ID, redirectUri, signingSecret, scopes,
@@ -51,8 +53,8 @@ export function buildSiteOnboarding(
         await db.query("begin");
         const tenant = await db.query<{ id: string }>(
           `insert into tenants (hubspot_portal_id, hubspot_app_id) values ($1, $2)
-           on conflict (hubspot_portal_id) do update set updated_at = now()
-           where tenants.hubspot_app_id = excluded.hubspot_app_id and tenants.status = 'active'
+           on conflict (hubspot_portal_id) do update set updated_at = now(), status = 'active'
+           where tenants.hubspot_app_id = excluded.hubspot_app_id
            returning id`, [tokens.portalId, appId],
         );
         const tenantId = tenant.rows[0]?.id;
@@ -79,18 +81,44 @@ export function buildSiteOnboarding(
         db.release();
       }
     },
+    retryProvision: openInstall && enqueueProvision ? async (portalId) => {
+      const db = await pool.connect();
+      try {
+        const result = await db.query<{ id: string }>(
+          `select t.id from tenants t join tenant_setup s on s.tenant_id = t.id
+           where t.hubspot_portal_id = $1 and t.hubspot_app_id = $2 and t.status = 'active'
+             and s.last_error is not null`, [portalId, appId],
+        );
+        const tenant = result.rows[0];
+        if (tenant) await enqueueProvision(tenant.id, db);
+      } finally {
+        db.release();
+      }
+    } : undefined,
     async status(portalId) {
       if (!portalAllowed(portalId)) return null;
-      const result = await pool.query<{ whatsapp: boolean }>(
-        `select exists (
-           select 1 from channel_accounts ca
-           join meta_waba_connections w on w.id = ca.meta_waba_connection_id and w.tenant_id = ca.tenant_id
-           where ca.tenant_id = t.id and w.status = 'active'
-         ) as whatsapp
+      const result = await pool.query<SiteSetupStatus>(
+        `select
+           $3::boolean as "usesProvisioning",
+           s.properties_ready_at is not null as properties,
+           s.files_folder_id is not null as files,
+           array['files.read', 'files.write'] <@ h.scopes as "filesGranted",
+           s.last_error is not null as "setupError",
+           coalesce(w.status = 'active', false) as whatsapp,
+           coalesce(w.status = 'suspended' and not w.registration_pending, false) as reconnect,
+           exists(select 1 from channel_accounts ca where ca.tenant_id = t.id
+             and ca.meta_waba_connection_id = w.id and w.status = 'active') as inbox
          from tenants t join hubspot_oauth_tokens h on h.tenant_id = t.id
-         where t.hubspot_portal_id = $1 and t.hubspot_app_id = $2 and t.status = 'active'`, [portalId, appId],
+         left join tenant_setup s on s.tenant_id = t.id
+         left join lateral (
+           select id, status, registration_pending from meta_waba_connections
+           where tenant_id = t.id order by (status = 'active') desc, created_at desc, id limit 1
+         ) w on true
+         where t.hubspot_portal_id = $1 and t.hubspot_app_id = $2 and t.status = 'active'`,
+        [portalId, appId, openInstall],
       );
-      return result.rows[0] ?? null;
+      const state = result.rows[0];
+      return state ? (openInstall ? state : { whatsapp: state.whatsapp, inbox: state.inbox, reconnect: state.reconnect }) : null;
     },
   };
 }

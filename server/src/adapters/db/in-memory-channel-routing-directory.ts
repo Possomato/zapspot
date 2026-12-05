@@ -7,7 +7,9 @@ export class InMemoryChannelRoutingDirectory implements ChannelRoutingDirectory 
     return this.routings.find((r) => r.phoneNumberId === phoneNumberId) ?? null;
   }
 
-  async findByHubSpotChannelAccountId(hubspotChannelAccountId: string): Promise<ChannelRouting | null> {
-    return this.routings.find((r) => r.hubspotChannelAccountId === hubspotChannelAccountId) ?? null;
+  async findByHubSpotChannelAccountId(hubspotChannelAccountId: string, tenantId?: string): Promise<ChannelRouting | null> {
+    const matches = this.routings.filter(r => r.hubspotChannelAccountId === hubspotChannelAccountId &&
+      (!tenantId || r.tenantId === tenantId));
+    return matches.length === 1 ? matches[0]! : null;
   }
 }

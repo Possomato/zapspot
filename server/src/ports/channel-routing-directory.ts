@@ -12,5 +12,5 @@ export interface ChannelRouting {
  * inbound) or by the HubSpot channel account id (for outbound). */
 export interface ChannelRoutingDirectory {
   findByPhoneNumberId(phoneNumberId: string): Promise<ChannelRouting | null>;
-  findByHubSpotChannelAccountId(hubspotChannelAccountId: string): Promise<ChannelRouting | null>;
+  findByHubSpotChannelAccountId(hubspotChannelAccountId: string, tenantId?: string): Promise<ChannelRouting | null>;
 }

@@ -85,6 +85,25 @@ describe("RealHubSpotClient (against a local fake HubSpot API server)", () => {
     });
   });
 
+  it("lists active inboxes across pages and locates existing channel accounts by phone", async () => {
+    const root = `/conversations/conversations/${CUSTOM_CHANNELS_API_VERSION}`;
+    server.get(`${root}/inboxes`, async (request) => {
+      expect(request.headers.authorization).toBe(`Bearer ${ACCESS_TOKEN}`);
+      return (request.query as { after?: string }).after === "more"
+        ? { results: [{ id: "20", name: "Outra", archived: false }] }
+        : { results: [{ id: "10", name: "Comercial", archived: false }, { id: "99", name: "Arquivo", archived: true }],
+          paging: { next: { after: "more" } } };
+    });
+    server.get(`${root}/channel-accounts`, async (request) => {
+      expect(request.query).toMatchObject({ channelId: "31", archived: "false" });
+      return { results: [{ id: "40", inboxId: "10", archived: false, authorized: true,
+        deliveryIdentifier: { type: "HS_PHONE_NUMBER", value: "+16505551234" } }] };
+    });
+    const client = await startAndBuildClient();
+    await expect(client.listInboxes("tenant")).resolves.toEqual([{ id: "10", name: "Comercial" }, { id: "20", name: "Outra" }]);
+    await expect(client.findExistingChannelAccount("tenant", "31", "+16505551234")).resolves.toMatchObject({ id: "40", inboxId: "10" });
+  });
+
   it("creates a root folder and reuses it on a later run", async () => {
     let created = 0;
     const root = `/files/${CUSTOM_CHANNELS_API_VERSION}/folders`;

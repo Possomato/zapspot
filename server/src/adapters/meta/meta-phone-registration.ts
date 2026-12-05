@@ -35,7 +35,7 @@ export class MetaPhoneRegistration {
   async register(phoneNumberId: string, pin: string): Promise<void> {
     const url = `${this.baseUrl}/${this.options.apiVersion}/${phoneNumberId}/register`;
     const response = await fetch(url, {
-      method: "POST",
+      method: "POST", redirect: "error", signal: AbortSignal.timeout(10000),
       headers: {
         Authorization: `Bearer ${this.options.accessToken}`,
         "Content-Type": "application/json",
@@ -47,5 +47,7 @@ export class MetaPhoneRegistration {
       const body = (await response.json().catch(() => null)) as MetaErrorBody | null;
       throw new Error(`Meta phone registration failed: HTTP ${response.status} — ${body?.error?.message ?? "(no error message in response)"}`);
     }
+    const result = await response.json().catch(() => null) as { success?: boolean } | null;
+    if (result?.success !== true) throw new Error("Meta phone registration was not confirmed");
   }
 }

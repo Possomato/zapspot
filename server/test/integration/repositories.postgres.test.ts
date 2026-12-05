@@ -11,6 +11,7 @@ import { PostgresInboundMediaStore } from "../../src/adapters/db/postgres-inboun
 import { PostgresCardMedia } from "../../src/adapters/db/postgres-card-media.js";
 import { HubSpotOutboundMirror } from "../../src/workers/hubspot-outbound-mirror.js";
 import { PostgresTenantSetup } from "../../src/adapters/db/postgres-tenant-setup.js";
+import { createSiteInbox } from "../../src/application/connect-channel-account.js";
 import type PgBoss from "pg-boss";
 
 /**
@@ -73,6 +74,50 @@ describe.skipIf(!databaseUrl)("Postgres repositories (real Postgres)", () => {
     await pool.query(`delete from tenants where id = $1`, [tenantId]);
     await pool.query(`delete from custom_channels where id = $1`, [customChannelId]);
     await pool.end();
+  });
+
+  it("validates the selected Inbox and recovers an existing HubSpot channel account", async () => {
+    const { rows: [tenant] } = await pool.query<{ hubspot_portal_id: string }>(
+      "select hubspot_portal_id from tenants where id = $1", [tenantId],
+    );
+    const { rows: [connection] } = await pool.query<{ id: string }>(
+      `insert into meta_waba_connections
+         (tenant_id, waba_id, business_id, phone_number_id, display_phone_number, access_token_enc)
+       values ($1, 'waba-two', 'biz-two', $2, '+15550101234', 'fixture') returning id`,
+      [tenantId, `${phoneNumberId}1`],
+    );
+    const listInboxes = vi.fn().mockResolvedValue([{ id: "123", name: "Comercial" }]);
+    const findExistingChannelAccount = vi.fn().mockResolvedValue({ id: "remote-account", inboxId: "123" })
+      .mockResolvedValueOnce(undefined);
+    const connectChannelAccount = vi.fn().mockResolvedValue({ channelAccountId: "remote-account" });
+    const service = createSiteInbox({ pool, appId: "1", token: async () => "fixture-token", hubSpot: { listInboxes, findExistingChannelAccount },
+      admin: { connectChannelAccount } });
+    try {
+      expect(await service.options(tenant!.hubspot_portal_id)).toMatchObject({
+        connectionId: connection!.id, connected: false, inboxes: [{ id: "123", name: "Comercial" }],
+      });
+      await expect(service.connect("0", connection!.id, "123")).resolves.toBe("no_whatsapp");
+      await expect(service.connect(tenant!.hubspot_portal_id, connection!.id, "777")).resolves.toBe("invalid_inbox");
+      expect(findExistingChannelAccount).not.toHaveBeenCalled();
+      await expect(service.connect(tenant!.hubspot_portal_id, connection!.id, "123")).resolves.toBe("connected");
+      await expect(service.connect(tenant!.hubspot_portal_id, connection!.id, "123")).resolves.toBe("connected");
+      expect(findExistingChannelAccount).toHaveBeenCalledTimes(1);
+      expect(connectChannelAccount).toHaveBeenCalledWith(expect.any(String), {
+        tenantId, inboxId: "123", name: "WhatsApp +15550101234",
+        deliveryIdentifier: { type: "HS_PHONE_NUMBER", value: "+15550101234" },
+      }, "fixture-token");
+      await pool.query("delete from channel_accounts where meta_waba_connection_id = $1", [connection!.id]);
+      await expect(service.connect(tenant!.hubspot_portal_id, connection!.id, "123")).resolves.toBe("connected");
+      expect(connectChannelAccount).toHaveBeenCalledTimes(1);
+      const { rows } = await pool.query(
+        "select hubspot_channel_account_id, hubspot_inbox_id from channel_accounts where meta_waba_connection_id = $1",
+        [connection!.id],
+      );
+      expect(rows).toEqual([{ hubspot_channel_account_id: "remote-account", hubspot_inbox_id: "123" }]);
+    } finally {
+      await pool.query("delete from channel_accounts where meta_waba_connection_id = $1", [connection!.id]);
+      await pool.query("delete from meta_waba_connections where id = $1", [connection!.id]);
+    }
   });
 
   it("persists setup progress and isolates the pilot media folder", async () => {

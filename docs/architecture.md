@@ -909,8 +909,13 @@ Cada ação é um `POST` recebido no `actionUrl` declarado em seu `*-hsmeta.json
 ### OAuth
 - `GET /oauth/install` — redireciona para a URL de autorização da HubSpot com `client_id`,
   `scope`, `redirect_uri`.
-- `GET /oauth/callback` — troca `code` por tokens em `POST /oauth/v1/token`; grava em
-  `hubspot_oauth_tokens` (criptografado) e cria/atualiza o `tenant`.
+- `GET /oauth/callback` — troca o código no endpoint de tokens configurado por
+  `HUBSPOT_OAUTH_API_VERSION` e salva a autorização criptografada com o tenant.
+  O ambiente de lançamento usa a versão `2026-09`. Instalações existentes
+  sem essa configuração ainda usam o endpoint legado, cuja retirada está
+  marcada para 16 de fevereiro de 2027.
+  [OAuth HubSpot](https://developers.hubspot.com/docs/api-reference/latest/authentication/manage-oauth-tokens) ·
+  [Retirada do OAuth v1](https://developers.hubspot.com/changelog/v1-oauth-api-deprecation)
 - Refresh de token conforme expiração (`expires_at`), via `refresh_token`.
 
 O site vive no mesmo Fastify das APIs em `server/site`. O checkout de
@@ -939,6 +944,25 @@ para o piloto só vale para o portal dono. Defina
 nem o único portal na lista do OAuth.
 [Files API](https://developers.hubspot.com/docs/api-reference/latest/files/guide) ·
 [Busca de pastas](https://developers.hubspot.com/docs/api-reference/latest/files/folders/search-folders)
+
+
+O Embedded Signup usa v5 com a opção de coexistência desativada. O navegador
+espera o código e o evento de conclusão, em qualquer ordem, e vincula o envio
+ao portal da página. O servidor verifica o telefone na conta de mensagens
+com o token obtido no signup. O PIN cifrado fica numa reserva suspensa antes
+de chamar o registro remoto, de modo que uma resposta perdida pode ser
+retentada com o mesmo PIN. A confirmação torna o número ativo.
+[Embedded Signup v5](https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/version-5) ·
+[Onboarding de Tech Providers](https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/onboarding-customers-as-a-tech-provider)
+
+O servidor valida o Inbox com o OAuth do mesmo portal e procura uma conta de
+canal remota por número antes de criar uma nova. As respostas roteiam pelo
+portal do evento, pela conta do canal e pelo token Meta daquela conexão.
+Suspensões preservam os registros para reautorização. A HubSpot fica suspensa
+quando o refresh do grant salvo é rejeitado. Em envios com HTTP 401, a
+conexão Meta só é suspensa se ainda tiver o token usado na tentativa.
+[Inboxes](https://developers.hubspot.com/docs/api-reference/latest/conversations/conversations/inbox/get-inboxes) ·
+[Contas de canal](https://developers.hubspot.com/docs/api-reference/latest/conversations/conversations/channel-accounts/get-channel-accounts)
 
 
 ### Envio para a Meta (chamadas que nós fazemos)

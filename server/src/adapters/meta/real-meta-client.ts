@@ -1,3 +1,4 @@
+import { MetaConnectionRevokedError } from "../../ports/meta-client.js";
 import type {
   GetPhoneNumberResult,
   MetaClient,
@@ -16,6 +17,7 @@ export interface RealMetaClientOptions {
    * raw response body (which could echo request data back). */
   accessToken: string;
   sendTimeoutMs?: number;
+  onAuthorizationFailure?: (phoneNumberId: string) => Promise<void>;
 }
 
 interface MetaErrorBody {
@@ -50,6 +52,7 @@ export class RealMetaClient implements MetaClient {
       }),
     });
 
+    await this.checkSendAuthorization(response, params.phoneNumberId);
     if (!response.ok) {
       throw new Error(`Meta sendTextMessage failed: ${await this.describeError(response)}`);
     }
@@ -77,6 +80,7 @@ export class RealMetaClient implements MetaClient {
         signal: AbortSignal.timeout(this.options.sendTimeoutMs ?? 30000),
       },
     );
+    await this.checkSendAuthorization(response, phoneNumberId);
     if (!response.ok) throw new Error(`Meta uploadMedia failed: HTTP ${response.status}`);
     const data = (await response.json()) as { id?: unknown };
     if (typeof data.id !== "string" || !data.id) throw new Error("Meta uploadMedia: missing media ID");
@@ -145,6 +149,7 @@ export class RealMetaClient implements MetaClient {
         }),
       },
     );
+    await this.checkSendAuthorization(response, params.phoneNumberId);
     if (!response.ok) throw new Error(`Meta sendMediaMessage failed: HTTP ${response.status}`);
     const data = (await response.json()) as { messages?: { id?: unknown }[] };
     const wamid = data.messages?.[0]?.id;
@@ -179,6 +184,13 @@ export class RealMetaClient implements MetaClient {
       Authorization: `Bearer ${this.options.accessToken}`,
       "Content-Type": "application/json",
     };
+  }
+
+  private async checkSendAuthorization(response: Response, phoneNumberId: string) {
+    if (response.status !== 401 || !this.options.onAuthorizationFailure) return;
+    await response.body?.cancel().catch(() => {});
+    await this.options.onAuthorizationFailure(phoneNumberId);
+    throw new MetaConnectionRevokedError();
   }
 
   private async describeError(response: Response): Promise<string> {

@@ -31,6 +31,7 @@
     { "source": "/api/inbox/:path*", "destination": { "service": "backend" } },
     { "source": "/site/inbox.js", "destination": { "service": "backend" } },
     { "source": "/site/inbox.css", "destination": { "service": "backend" } },
+    { "source": "/site/whatsapp-signup.js", "destination": { "service": "backend" } },
     { "source": "/(.*)", "destination": { "service": "web" } }
   ]
 }

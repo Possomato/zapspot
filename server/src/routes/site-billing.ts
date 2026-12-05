@@ -50,16 +50,18 @@ export function registerSiteBilling(
   billing: SiteBilling,
   options: {
     portalId: (request: FastifyRequest) => string | undefined;
+    installationActive: (portalId: string) => Promise<boolean>;
     html: (reply: FastifyReply, title: string, content: string) => unknown;
   },
 ) {
-  const { portalId, html } = options;
+  const { portalId, html, installationActive } = options;
   app.get("/checkout", async (request, reply) => {
     const portal = portalId(request);
-    const account = portal ? await billing.summary(portal) : null;
+    const installed = portal && await installationActive(portal);
+    const account = installed ? await billing.summary(portal) : null;
     const action = account?.active
       ? '<a class="button" href="/conta">Acessar minha conta</a>'
-      : portal ? post("/checkout/assinar", "Continuar para o pagamento")
+      : installed ? post("/checkout/assinar", "Continuar para o pagamento")
         : '<a class="button" href="/oauth/install">Conectar minha conta HubSpot</a>';
     return html(reply, "Assinatura", `
       <h1>Assine o ZapSpot</h1><section class="panel"><h2>Plano mensal</h2>
@@ -72,6 +74,11 @@ export function registerSiteBilling(
   app.get<{ Querystring: { pagamento?: string } }>("/conta", async (request, reply) => {
     const portal = portalId(request);
     if (!portal) return reply.redirect("/oauth/install");
+    if (!await installationActive(portal)) {
+      return html(reply, "Minha conta", `
+        <h1>Minha conta</h1><p>Autorize a HubSpot novamente para acessar sua instalação.</p>
+        <a class="button" href="/oauth/install">Reconectar HubSpot</a>`);
+    }
     const account = await billing.summary(portal);
     const active = account?.active ?? false;
     const action = active ? '<a class="button" href="/onboarding">Acompanhar instalação</a>'
@@ -96,6 +103,7 @@ export function registerSiteBilling(
     const portal = portalId(request);
     if (!portal) return reply.code(401).send("Autorize sua conta HubSpot para continuar.");
     if (request.headers.origin !== billing.origin) return reply.code(403).send("Origem inválida.");
+    if (!await installationActive(portal)) return reply.code(303).redirect("/conta");
     let destination: string | null;
     try {
       destination = await resolve(portal);

@@ -163,6 +163,7 @@ export class PostgresCardMedia {
          join contacts_map c on c.id=m.contact_id and c.tenant_id=m.tenant_id
          join channel_accounts ca on ca.id=m.channel_account_id and ca.tenant_id=m.tenant_id
          join meta_waba_connections w on w.id=ca.meta_waba_connection_id and w.tenant_id=m.tenant_id
+         join tenants t on t.id=m.tenant_id and t.status='active'
          join conversations v on v.channel_account_id=ca.id and v.contact_id=c.id and v.tenant_id=m.tenant_id
          where m.id=$1 and w.status='active' and v.window_open_until>now()`, [id]);
       const row = result.rows[0];
@@ -176,9 +177,12 @@ export class PostgresCardMedia {
       const window = await this.pool.query(
         `select 1 from messages m join conversations v on v.tenant_id=m.tenant_id
          and v.channel_account_id=m.channel_account_id and v.contact_id=m.contact_id
-         where m.id=$1 and v.window_open_until>now()`, [id],
+         join tenants t on t.id=m.tenant_id and t.status='active'
+         join channel_accounts ca on ca.id=m.channel_account_id and ca.tenant_id=m.tenant_id
+         join meta_waba_connections w on w.id=ca.meta_waba_connection_id and w.tenant_id=m.tenant_id
+         where m.id=$1 and v.window_open_until>now() and w.status='active' and w.access_token_enc=$2`, [id, row.access_token_enc],
       );
-      if (!window.rowCount) throw new Error("Media reply window expired");
+      if (!window.rowCount) throw new Error("Media reply is no longer available");
       if (this.billingAllowed && !await this.billingAllowed(row.tenant_id)) throw new Error("Subscription inactive");
       ({ wamid } = await meta.sendMediaMessage({
         phoneNumberId: row.phone_number_id, to: row.phone_e164, mediaId, type: row.kind,

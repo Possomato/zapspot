@@ -17,6 +17,13 @@ export interface RealHubSpotClientOptions {
   tokenStore: HubSpotTokenStore;
 }
 
+export interface HubSpotInbox { id: string; name: string }
+
+interface HubSpotChannelAccount {
+  id: string; inboxId: string; authorized: boolean; archived: boolean;
+  deliveryIdentifier?: { type: string; value: string };
+}
+
 interface HubSpotErrorBody {
   message?: string;
   category?: string;
@@ -138,6 +145,44 @@ export class RealHubSpotClient implements HubSpotClient {
     }
     const created = (await createResponse.json()) as { id: string };
     return { hubspotContactId: created.id, isNew: true };
+  }
+
+  async listInboxes(tenantId: string, token?: string): Promise<HubSpotInbox[]> {
+    const rows = await this.listConversations<HubSpotInbox & { archived: boolean }>(tenantId, "inboxes", undefined, token);
+    return rows.filter(row => !row.archived).map(({ id, name }) => ({ id, name }));
+  }
+
+  async findExistingChannelAccount(tenantId: string, channelId: string, phone: string, token?: string) {
+    const rows = await this.listConversations<HubSpotChannelAccount>(tenantId, "channel-accounts", { channelId }, token);
+    const matches = rows.filter(row => !row.archived && row.authorized &&
+      row.deliveryIdentifier?.type === "HS_PHONE_NUMBER" && row.deliveryIdentifier.value === phone);
+    if (matches.length > 1) throw new Error("More than one HubSpot channel account matches this number");
+    return matches[0];
+  }
+
+  private async listConversations<T>(
+    tenantId: string, resource: "inboxes" | "channel-accounts", filters?: Record<string, string>, accessToken?: string,
+  ): Promise<T[]> {
+    const version = this.options.conversationsApiVersion;
+    if (!version) throw new Error("HubSpot Conversations API version is missing");
+    const token = accessToken ?? await this.options.tokenStore.getValidAccessToken(tenantId);
+    const url = new URL(`${this.baseUrl}/conversations/conversations/${version}/${resource}`);
+    url.search = new URLSearchParams({ archived: "false", ...filters }).toString();
+    const results: T[] = [];
+    const signal = AbortSignal.timeout(10000);
+    while (true) {
+      const response = await fetch(url, { headers: this.bearerHeaders(token), redirect: "error", signal });
+      if (!response.ok) {
+        await response.body?.cancel();
+        throw new Error(`HubSpot ${resource} lookup failed: HTTP ${response.status}`);
+      }
+      const page = await response.json() as { results: T[]; paging?: { next?: { after: string } } };
+      results.push(...page.results);
+      const after = page.paging?.next?.after;
+      if (!after) return results;
+      if (url.searchParams.get("after") === after) throw new Error("Invalid HubSpot pagination");
+      url.searchParams.set("after", after);
+    }
   }
 
   async findOrCreateFolder(params: { tenantId: string; apiVersion: string; name: string }): Promise<string> {

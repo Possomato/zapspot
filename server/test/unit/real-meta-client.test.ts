@@ -1,5 +1,6 @@
 import Fastify, { type FastifyInstance } from "fastify";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MetaConnectionRevokedError } from "../../src/ports/meta-client.js";
 import { RealMetaClient } from "../../src/adapters/meta/real-meta-client.js";
 
 const API_VERSION = "v26.0";
@@ -19,9 +20,9 @@ describe("RealMetaClient (against a local fake Graph API server)", () => {
     await server.close();
   });
 
-  async function startAndBuildClient(): Promise<RealMetaClient> {
+  async function startAndBuildClient(onAuthorizationFailure?: (phone: string) => Promise<void>): Promise<RealMetaClient> {
     const baseUrl = await server.listen({ port: 0, host: "127.0.0.1" });
-    return new RealMetaClient({ baseUrl, apiVersion: API_VERSION, accessToken: ACCESS_TOKEN });
+    return new RealMetaClient({ baseUrl, apiVersion: API_VERSION, accessToken: ACCESS_TOKEN, onAuthorizationFailure });
   }
 
   it("sends the exact request shape the Cloud API documents and parses the wamid from the response", async () => {
@@ -65,6 +66,16 @@ describe("RealMetaClient (against a local fake Graph API server)", () => {
     await expect(
       client.sendTextMessage({ phoneNumberId: "106540352242922", to: "+16505551234", body: "Hi" }),
     ).rejects.toThrow(/401.*Invalid OAuth access token/);
+  });
+
+  it("invalidates the specific sending connection on 401", async () => {
+    server.post(`/${API_VERSION}/123/messages`, async (_request, reply) =>
+      reply.code(401).send({ error: { message: "upstream response" } }));
+    const invalidate = vi.fn(async () => {});
+    const client = await startAndBuildClient(invalidate);
+    await expect(client.sendTextMessage({ phoneNumberId: "123", to: "+16505551234", body: "fixture" }))
+      .rejects.toBeInstanceOf(MetaConnectionRevokedError);
+    expect(invalidate).toHaveBeenCalledWith("123");
   });
 
   it("uploads a multipart file and sends all three media kinds by ID", async () => {

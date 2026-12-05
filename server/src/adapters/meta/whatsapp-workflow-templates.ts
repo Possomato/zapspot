@@ -1,3 +1,4 @@
+import { MetaConnectionRevokedError } from "../../ports/meta-client.js";
 import { z } from "zod";
 
 const templatePage = z.object({
@@ -20,14 +21,20 @@ export function supportedWorkflowTemplate(template: z.infer<typeof templatePage>
 
 export class WhatsAppWorkflowTemplates {
   constructor(private readonly version: string, private readonly token: string,
-    private readonly origin = "https://graph.facebook.com") {}
+    private readonly origin = "https://graph.facebook.com",
+    private readonly onAuthorizationFailure?: (phoneNumberId: string) => Promise<void>) {}
 
-  private async request(path: string, body?: unknown) {
+  private async request(path: string, body?: unknown, phoneNumberId?: string) {
     const response = await fetch(new URL(path, this.origin), {
       method: body ? "POST" : "GET", redirect: "error", signal: AbortSignal.timeout(7000),
       headers: { Authorization: `Bearer ${this.token}`, "Content-Type": "application/json" },
       body: body ? JSON.stringify(body) : undefined,
     });
+    if (response.status === 401 && phoneNumberId && this.onAuthorizationFailure) {
+      await response.body?.cancel().catch(() => {});
+      await this.onAuthorizationFailure(phoneNumberId);
+      throw new MetaConnectionRevokedError();
+    }
     if (!response.ok) throw new Error(`Meta template operation HTTP ${response.status}`);
     return response.json() as Promise<unknown>;
   }
@@ -59,7 +66,7 @@ export class WhatsAppWorkflowTemplates {
     const data = await this.request(`/${this.version}/${encodeURIComponent(phoneNumberId)}/messages`, {
       messaging_product: "whatsapp", to, type: "template",
       template: { name: template.name, language: { code: template.language } },
-    });
+    }, phoneNumberId);
     const message = z.object({ id: z.string().min(1) });
     return z.object({ messages: z.tuple([message]).rest(message) }).parse(data).messages[0].id;
   }

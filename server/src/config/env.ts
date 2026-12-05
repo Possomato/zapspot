@@ -13,8 +13,9 @@ const envSchema = z.object({
   // headers (X-Forwarded-Proto/Host) an untrusted client can set.
   PUBLIC_BASE_URL: z.string().min(1),
 
-  META_GRAPH_API_VERSION: z.string().min(1),
+  META_GRAPH_API_VERSION: z.string().regex(/^v[1-9]\d*\.\d+$/),
   HUBSPOT_CUSTOM_CHANNELS_API_VERSION: z.string().min(1),
+  HUBSPOT_OAUTH_API_VERSION: z.string().regex(/^\d{4}-\d{2}$/).optional(),
   HUBSPOT_CONVERSATIONS_API_VERSION: z.string().min(1).optional(),
   HUBSPOT_AUTOMATION_API_VERSION: z.string().min(1),
   HUBSPOT_FILES_API_VERSION: z.string().min(1),
@@ -22,6 +23,8 @@ const envSchema = z.object({
   // findOrCreateContactByPhone) at developers.hubspot.com/docs/api-reference/search/guide.
   HUBSPOT_CRM_API_VERSION: z.string().min(1),
 
+  META_APP_ID: z.string().regex(/^(?:[1-9]\d{0,29})?$/).default(""),
+  META_EMBEDDED_SIGNUP_CONFIG_ID: z.string().regex(/^(?:[1-9]\d{0,29})?$/).default(""),
   META_APP_SECRET: z.string().min(1),
   META_WEBHOOK_VERIFY_TOKEN: z.string().min(1),
 
@@ -54,9 +57,6 @@ const envSchema = z.object({
   // must be an explicit, deliberate choice (see docs/architecture.md, "Fase 3").
   META_CLIENT_MODE: z.enum(["fake", "real"]).default("fake"),
   HUBSPOT_CLIENT_MODE: z.enum(["fake", "real"]).default("fake"),
-  // Meta system user access token, required only when META_CLIENT_MODE=real (validated at
-  // startup in index.ts, not here, so "fake" mode never requires a real token to be present).
-  META_ACCESS_TOKEN: z.string().optional(),
 
   // Single app-level secret carried in the custom channel's webhookUrl path. The channel is
   // global (one per app, not per tenant/portal), so there is one secret, not one per tenant.

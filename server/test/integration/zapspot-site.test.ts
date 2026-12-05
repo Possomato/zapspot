@@ -29,6 +29,55 @@ describe("ZapSpot site onboarding", () => {
     }
   });
 
+  it("protects the WhatsApp page and submission with the signed portal session and site origin", async () => {
+    const app = Fastify();
+    const connect = vi.fn().mockResolvedValue("connected");
+    registerZapSpotSite(app, {
+      clientId: "test-app", redirectUri: "https://zapspot.example/oauth/callback",
+      signingSecret: "test-secret", scopes: ["oauth"], install: async code => code === "other" ? "321" : "123",
+      status: async () => ({ whatsapp: false }),
+    }, undefined, { appId: "456", configId: "789", graphVersion: "v26.0", connect });
+    try {
+      const path = "/onboarding/whatsapp";
+      expect((await app.inject(path)).headers.location).toBe("/onboarding");
+      expect((await app.inject({ method: "POST", url: path })).statusCode).toBe(401);
+      const start = await app.inject("/oauth/install");
+      const state = start.cookies[0]!;
+      const callback = await app.inject({ url: `/oauth/callback?code=valid&state=${new URL(start.headers.location!).searchParams.get("state")}`,
+        cookies: { [state.name]: state.value } });
+      const session = callback.cookies.find(cookie => cookie.name === "__Host-zapspot-onboarding")!;
+      const cookies = { [session.name]: session.value };
+      const page = await app.inject({ url: path, cookies });
+      expect(page.statusCode).toBe(200);
+      expect(page.body).toContain('data-meta-app-id="456"');
+      expect(page.headers["content-security-policy"]).toContain("https://connect.facebook.net");
+      expect((await app.inject("/site/whatsapp-signup.js")).statusCode).toBe(200);
+      const payload = { code: "fixture-code", wabaId: "10", phoneNumberId: "20", businessId: "30" };
+      const signupSession = /data-signup-session="([^"]+)"/.exec(page.body)![1]!;
+      const submit = (origin: string, fields: object, sessionHeader = signupSession) => app.inject({
+        method: "POST", url: path, cookies, headers: { origin, "x-zapspot-signup-session": sessionHeader }, payload: fields,
+      });
+      const otherStart = await app.inject("/oauth/install");
+      const otherState = otherStart.cookies[0]!;
+      const other = await app.inject({
+        url: `/oauth/callback?code=other&state=${new URL(otherStart.headers.location!).searchParams.get("state")}`,
+        cookies: { [otherState.name]: otherState.value },
+      });
+      const otherSession = other.cookies.find(cookie => cookie.name === "__Host-zapspot-onboarding")!;
+      const switched = await app.inject({ method: "POST", url: path, payload,
+        cookies: { [otherSession.name]: otherSession.value },
+        headers: { origin: "https://zapspot.example", "x-zapspot-signup-session": signupSession } });
+      expect(switched.statusCode).toBe(401);
+      expect((await submit("https://elsewhere.example", payload)).statusCode).toBe(403);
+      expect((await submit("https://zapspot.example", { ...payload, phoneNumberId: "invalid" })).statusCode).toBe(400);
+      expect(connect).not.toHaveBeenCalled();
+      expect((await submit("https://zapspot.example", payload)).statusCode).toBe(204);
+      expect(connect).toHaveBeenCalledWith("123", payload);
+    } finally {
+      await app.close();
+    }
+  });
+
   it("rejects a forged callback and displays the verified portal after authorization", async () => {
     const app = Fastify();
     const install = vi.fn(async () => "52159134");
@@ -71,6 +120,34 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("ZapSpot site OAuth with Postgre
   afterAll(async () => {
     await boss?.stop();
     await pool.end();
+  });
+
+  it("reactivates the same tenant after a new HubSpot authorization", async () => {
+    const portalId = randomInt(2_000_000_000_000, 2_500_000_000_000);
+    const onboarding = buildSiteOnboarding({
+      HUBSPOT_SITE_ONBOARDING_ENABLED: "true", HUBSPOT_CLIENT_MODE: "real",
+      HUBSPOT_SITE_ALLOWED_PORTALS: String(portalId), HUBSPOT_APP_ID: "1234",
+      HUBSPOT_OAUTH_REDIRECT_URI: "https://zapspot.example/oauth/callback",
+      HUBSPOT_CLIENT_ID: "test-app", HUBSPOT_CLIENT_SECRET: "test-secret",
+      ENCRYPTION_KEY: Buffer.alloc(32).toString("base64"),
+    } as Env, pool)!;
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+      access_token: "test-access", refresh_token: "test-refresh", expires_in: 1800,
+      hub_id: portalId, scopes: onboarding.scopes,
+    })));
+    try {
+      await onboarding.install("first-code");
+      const { rows: [tenant] } = await pool.query<{ id: string }>(
+        "update tenants set status = 'suspended' where hubspot_portal_id = $1 returning id", [portalId],
+      );
+      expect(await onboarding.status(String(portalId))).toBeNull();
+      await onboarding.install("new-code");
+      expect((await pool.query("select id, status from tenants where hubspot_portal_id = $1", [portalId])).rows)
+        .toEqual([{ id: tenant!.id, status: "active" }]);
+    } finally {
+      vi.unstubAllGlobals();
+      await pool.query("delete from tenants where hubspot_portal_id = $1", [portalId]);
+    }
   });
 
   it.each([
@@ -120,7 +197,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("ZapSpot site OAuth with Postgre
       expect(callback.headers.location).toBe(location);
       expect(enqueue).toHaveBeenCalledTimes(allowedPortals === "*" ? 1 : 0);
       const installed = allowedPortals === "*" && !failQueue;
-      expect(await onboarding!.status(String(portalId))).toEqual(installed ? { whatsapp: false } : null);
+      expect(await onboarding!.status(String(portalId))).toEqual(installed ? {
+        whatsapp: false, inbox: false, reconnect: false, usesProvisioning: true, properties: false,
+        files: false, filesGranted: false, setupError: false,
+      } : null);
       const jobs = await pool.query(
         "select retry_limit, retry_backoff from pgboss.job where name = $1 and singleton_key = $2",
         [QUEUE_TOPICS.TENANT_PROVISION, pendingTenantId],

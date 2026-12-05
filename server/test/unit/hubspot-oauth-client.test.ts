@@ -1,6 +1,6 @@
 import Fastify, { type FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { HubSpotOAuthClient } from "../../src/adapters/hubspot/hubspot-oauth-client.js";
+import { HubSpotOAuthClient, HubSpotRefreshRejectedError } from "../../src/adapters/hubspot/hubspot-oauth-client.js";
 
 const CLIENT_ID = "test-client-id";
 const CLIENT_SECRET = "test-client-secret";
@@ -22,9 +22,9 @@ describe("HubSpotOAuthClient (against a local fake OAuth server)", () => {
     await server.close();
   });
 
-  async function startAndBuildClient(): Promise<HubSpotOAuthClient> {
+  async function startAndBuildClient(apiVersion?: string): Promise<HubSpotOAuthClient> {
     const baseUrl = await server.listen({ port: 0, host: "127.0.0.1" });
-    return new HubSpotOAuthClient({ baseUrl, clientId: CLIENT_ID, clientSecret: CLIENT_SECRET, redirectUri: REDIRECT_URI });
+    return new HubSpotOAuthClient({ baseUrl, apiVersion, clientId: CLIENT_ID, clientSecret: CLIENT_SECRET, redirectUri: REDIRECT_URI });
   }
 
   it("exchanges an authorization code with the exact form-encoded fields the docs specify", async () => {
@@ -70,6 +70,13 @@ describe("HubSpotOAuthClient (against a local fake OAuth server)", () => {
     const result = await client.refreshAccessToken("refresh-old");
 
     expect(result.refreshToken).toBe("refresh-old");
+  });
+
+  it("uses the configured version and recognizes a rejected refresh grant", async () => {
+    server.post("/oauth/2026-09/token", async (_request, reply) =>
+      reply.code(400).send({ error: "invalid_grant", status: "BAD_REFRESH_TOKEN" }));
+    const client = await startAndBuildClient("2026-09");
+    await expect(client.refreshAccessToken("fixture-refresh")).rejects.toBeInstanceOf(HubSpotRefreshRejectedError);
   });
 
   it("throws with HubSpot's error_description, never the client secret", async () => {

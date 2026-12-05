@@ -12,7 +12,9 @@ const SELECT = `
       then ca.delivery_identifier_value end as hubspot_delivery_phone
   from channel_accounts ca
   join custom_channels cc on cc.id = ca.custom_channel_id
-  join meta_waba_connections mwc on mwc.id = ca.meta_waba_connection_id
+  join meta_waba_connections mwc on mwc.id = ca.meta_waba_connection_id and mwc.tenant_id = ca.tenant_id
+    and mwc.status = 'active'
+  join tenants t on t.id = ca.tenant_id and t.status = 'active'
 `;
 
 interface Row {
@@ -51,10 +53,11 @@ export class PostgresChannelRoutingDirectory implements ChannelRoutingDirectory 
     return this.entitledRouting(result.rows[0]);
   }
 
-  async findByHubSpotChannelAccountId(hubspotChannelAccountId: string): Promise<ChannelRouting | null> {
-    const result = await this.pool.query<Row>(`${SELECT} where ca.hubspot_channel_account_id = $1`, [
-      hubspotChannelAccountId,
-    ]);
-    return this.entitledRouting(result.rows[0]);
+  async findByHubSpotChannelAccountId(hubspotChannelAccountId: string, tenantId?: string): Promise<ChannelRouting | null> {
+    const result = await this.pool.query<Row>(
+      `${SELECT} where ca.hubspot_channel_account_id = $1 and ($2::uuid is null or ca.tenant_id = $2) limit 2`,
+      [hubspotChannelAccountId, tenantId ?? null],
+    );
+    return result.rows.length === 1 ? this.entitledRouting(result.rows[0]) : null;
   }
 }

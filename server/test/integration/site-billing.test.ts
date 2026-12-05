@@ -9,6 +9,7 @@ it("requires a verified portal for checkout, protects the admin, and rejects for
   const app = Fastify();
   registerRawBodyCapture(app);
   let account: BillingAccount | null = null;
+  let installationActive = true;
   const billing = {
     origin: "https://zapspot.example", adminPassword: "synthetic-long-admin-password-fixture",
     webhookSecret: "whsec_synthetic_fixture",
@@ -18,7 +19,7 @@ it("requires a verified portal for checkout, protects the admin, and rejects for
   };
   registerZapSpotSite(app, {
     clientId: "test-app", redirectUri: "https://zapspot.example/oauth/callback", signingSecret: "test-secret",
-    scopes: ["oauth"], install: async () => "1234", status: async () => ({ whatsapp: false }),
+    scopes: ["oauth"], install: async () => "1234", status: async () => installationActive ? { whatsapp: false } : null,
   }, billing);
   try {
     const landing = await app.inject("/checkout");
@@ -32,9 +33,12 @@ it("requires a verified portal for checkout, protects the admin, and rejects for
     const result = await app.inject({
       url: `/oauth/callback?code=valid&state=${state}`, cookies: { [start.cookies[0]!.name]: start.cookies[0]!.value },
     });
+    expect(result.headers.location).toBe("/conta");
     const session = result.cookies[1]!;
     const cookies = { [session.name]: session.value };
     expect((await app.inject({ url: "/onboarding", cookies })).headers.location).toBe("/conta");
+    expect((await app.inject({ url: "/onboarding/whatsapp", cookies })).headers.location).toBe("/conta");
+    expect((await app.inject({ url: "/onboarding/inbox", cookies })).headers.location).toBe("/conta");
     expect((await app.inject({
       method: "POST", url: "/checkout/assinar", headers: { origin: "https://other.example" }, cookies,
     })).statusCode).toBe(403);
@@ -68,6 +72,10 @@ it("requires a verified portal for checkout, protects the admin, and rejects for
     expect((await webhook(`t=${timestamp},v1=${hmac}`)).statusCode).toBe(200);
     expect(billing.sync).toHaveBeenCalledTimes(1);
     expect(billing.sync).toHaveBeenCalledWith("evt_test", "cus_example");
+
+    installationActive = false;
+    expect((await app.inject({ url: "/conta", cookies })).body).toContain("Reconectar HubSpot");
+    expect((await app.inject({ url: "/onboarding", cookies })).body).toContain("Instalar na HubSpot");
   } finally {
     await app.close();
   }

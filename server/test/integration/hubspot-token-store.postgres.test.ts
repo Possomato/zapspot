@@ -3,7 +3,8 @@ import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { PostgresHubSpotTokenStore } from "../../src/adapters/db/postgres-hubspot-token-store.js";
 import { decrypt, encrypt } from "../../src/crypto/aes-gcm.js";
-import type { HubSpotOAuthClient } from "../../src/adapters/hubspot/hubspot-oauth-client.js";
+import { TenantRevokedError } from "../../src/ports/hubspot-token-store.js";
+import { HubSpotRefreshRejectedError, type HubSpotOAuthClient } from "../../src/adapters/hubspot/hubspot-oauth-client.js";
 
 /**
  * The unit test for PostgresHubSpotTokenStore uses a fake Pool stub to exercise the
@@ -86,6 +87,18 @@ describe.skipIf(!databaseUrl)("PostgresHubSpotTokenStore (real Postgres)", () =>
     expect(decrypt(rows[0]!.refresh_token_enc, ENCRYPTION_KEY)).toBe("new-refresh-token");
 
     await pool.query(`delete from tenants where id = $1`, [expiredTenantId]);
+  });
+
+  it("suspends the tenant on an explicitly rejected refresh and skips later refresh attempts", async () => {
+    await pool.query("update hubspot_oauth_tokens set expires_at = now() where tenant_id = $1", [tenantId]);
+    const refreshAccessToken = vi.fn().mockRejectedValue(new HubSpotRefreshRejectedError());
+    const store = new PostgresHubSpotTokenStore({
+      pool, oauthClient: { refreshAccessToken } as unknown as HubSpotOAuthClient, encryptionKey: ENCRYPTION_KEY,
+    });
+    await expect(store.getValidAccessToken(tenantId)).rejects.toBeInstanceOf(TenantRevokedError);
+    await expect(store.getValidAccessToken(tenantId)).rejects.toBeInstanceOf(TenantRevokedError);
+    expect(refreshAccessToken).toHaveBeenCalledTimes(1);
+    expect((await pool.query("select status from tenants where id = $1", [tenantId])).rows).toEqual([{ status: "suspended" }]);
   });
 
   it("throws when no row exists for the tenant", async () => {

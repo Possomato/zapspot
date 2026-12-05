@@ -7,7 +7,7 @@ export interface HubSpotChannelAdminOptions {
   /** Developer API key ("hapikey") — confirmed to be what channel REGISTRATION uses, as
    * query params alongside `appId`, NOT an OAuth Bearer token (see class doc comment). This
    * is a different credential from HUBSPOT_CLIENT_SECRET. */
-  developerApiKey: string;
+  developerApiKey?: string;
   appId: string;
   tokenStore: HubSpotTokenStore;
 }
@@ -35,8 +35,8 @@ interface HubSpotErrorBody {
 
 /**
  * Setup/provisioning calls for the custom channel — NOT part of the `HubSpotClient`
- * message-flow port, and not called by any worker. Used once (or rarely) by a human running
- * scripts/smoke/register-channel.ts, never automatically.
+ * message-flow port. The smoke script registers the global channel once. The site connects
+ * channel accounts using their own portal OAuth grants.
  *
  * Confirmed in developers.hubspot.com/docs/api-reference/latest/conversations/custom-channels/guide:
  * registering a channel authenticates with `?hapikey={key}&appId={appId}` query params, NOT
@@ -57,6 +57,7 @@ export class HubSpotChannelAdmin {
 
   async registerChannel(input: RegisterChannelInput): Promise<{ channelId: string }> {
     const url = new URL(`${this.baseUrl}/conversations/custom-channels/${this.options.customChannelsApiVersion}`);
+    if (!this.options.developerApiKey) throw new Error("HubSpot channel registration requires a developer key");
     url.searchParams.set("hapikey", this.options.developerApiKey);
     url.searchParams.set("appId", this.options.appId);
 
@@ -86,14 +87,15 @@ export class HubSpotChannelAdmin {
 
   async connectChannelAccount(
     channelId: string,
-    input: ConnectChannelAccountInput,
+    input: ConnectChannelAccountInput, accessToken?: string,
   ): Promise<{ channelAccountId: string }> {
-    const token = await this.options.tokenStore.getValidAccessToken(input.tenantId);
-    const url = `${this.baseUrl}/conversations/custom-channels/${this.options.customChannelsApiVersion}/${channelId}/channel-accounts`;
+    const token = accessToken ?? await this.options.tokenStore.getValidAccessToken(input.tenantId);
+    const url = `${this.baseUrl}/conversations/custom-channels/${this.options.customChannelsApiVersion}/${encodeURIComponent(channelId)}/channel-accounts`;
 
     const response = await fetch(url, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      redirect: "error", signal: AbortSignal.timeout(10000),
       body: JSON.stringify({
         inboxId: input.inboxId,
         name: input.name,

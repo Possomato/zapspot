@@ -1,3 +1,5 @@
+import { MetaConnectionRevokedError } from "../ports/meta-client.js";
+import { TenantRevokedError } from "../ports/hubspot-token-store.js";
 import type { ProcessOutboundTextMessageDeps } from "../application/process-outbound-text-message.js";
 import { processOutboundTextMessage } from "../application/process-outbound-text-message.js";
 import type { WebhookEventStore } from "../ports/webhook-event-store.js";
@@ -74,6 +76,7 @@ export function createHubSpotChannelWorker(
         }
 
         await processOutboundTextMessage(deps, {
+          tenantId: data.tenantId,
           hubspotChannelAccountId: payload.message.channelAccountId,
           integrationIdempotencyId: payload.message.id,
           text: payload.message.text!,
@@ -81,7 +84,7 @@ export function createHubSpotChannelWorker(
         });
         await deps.eventStore.markHubSpotEventProcessed(data.eventId);
       } catch (error) {
-        errors.push(error);
+        if (!(error instanceof TenantRevokedError || error instanceof MetaConnectionRevokedError)) errors.push(error);
         const message = error instanceof Error ? error.message : String(error);
         await deps.eventStore.markHubSpotEventError(data.eventId, message);
       }

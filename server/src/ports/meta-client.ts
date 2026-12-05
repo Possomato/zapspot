@@ -42,3 +42,7 @@ export interface MetaClient {
   sendTextMessage(params: SendTextMessageParams): Promise<SendTextMessageResult>;
   getPhoneNumber(phoneNumberId: string): Promise<GetPhoneNumberResult>;
 }
+
+export class MetaConnectionRevokedError extends Error {
+  constructor() { super("Meta authorization was revoked"); }
+}

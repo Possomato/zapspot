@@ -9,3 +9,7 @@
 export interface HubSpotTokenStore {
   getValidAccessToken(tenantId: string): Promise<string>;
 }
+
+export class TenantRevokedError extends Error {
+  constructor() { super("HubSpot authorization was revoked"); }
+}

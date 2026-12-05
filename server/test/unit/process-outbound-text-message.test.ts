@@ -30,10 +30,30 @@ function buildDeps(routings: ChannelRouting[], now: Date) {
   const messages = new InMemoryMessageRepository();
   const hubSpotClient = new FakeHubSpotClient();
   const metaClient = new FakeMetaClient();
-  return { channelRouting, contacts, conversations, messages, hubSpotClient, metaClient, now: () => now };
+  return { channelRouting, contacts, conversations, messages, hubSpotClient, metaClient, metaClientFor: async (_tenantId: string, _phoneNumberId: string) => metaClient, now: () => now };
 }
 
 describe("processOutboundTextMessage", () => {
+  it("uses the Meta connection of the tenant and phone from the Inbox routing", async () => {
+    const first = routingFor("tenant-a");
+    const second = { ...routingFor("tenant-b"), phoneNumberId: "789" };
+    const now = new Date("2026-10-12T12:00:00Z");
+    const deps = buildDeps([first, second], now);
+    const secondClient = new FakeMetaClient();
+    deps.metaClientFor = async (tenantId, phoneNumberId) => {
+      expect([tenantId, phoneNumberId]).toEqual([second.tenantId, second.phoneNumberId]);
+      return secondClient;
+    };
+    const contact = await deps.contacts.upsert(second.tenantId, RECIPIENT_PHONE, "contact-2");
+    const conversation = await deps.conversations.getOrCreate(second.tenantId, second.channelAccountId, contact.id);
+    await deps.conversations.recordInboundOpensWindow(conversation.id, now);
+    await processOutboundTextMessage(deps, { tenantId: second.tenantId,
+      hubspotChannelAccountId: second.hubspotChannelAccountId, integrationIdempotencyId: "msg-b",
+      text: "Tenant B", recipientPhoneE164: RECIPIENT_PHONE });
+    expect(deps.metaClient.sentMessages).toHaveLength(0);
+    expect(secondClient.sentMessages[0]).toMatchObject({ phoneNumberId: "789" });
+  });
+
   it("sends through Meta when the 24h window is open", async () => {
     const tenantId = "tenant-1";
     const routing = routingFor(tenantId);

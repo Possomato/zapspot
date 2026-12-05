@@ -34,30 +34,37 @@ import { decrypt } from "./crypto/aes-gcm.js";
 import { ContactCardOwners } from "./adapters/hubspot/contact-card-owners.js";
 import type { ContactWhatsAppCardDeps } from "./routes/contact-whatsapp-card.js";
 import { FakeMetaClient } from "./adapters/meta/fake-meta-client.js";
+import { MetaEmbeddedSignup } from "./adapters/meta/meta-embedded-signup.js";
+import { MetaPhoneRegistration } from "./adapters/meta/meta-phone-registration.js";
+import { createConnectWhatsApp } from "./application/connect-whatsapp.js";
 import { RealMetaClient } from "./adapters/meta/real-meta-client.js";
 import { FakeHubSpotClient } from "./adapters/hubspot/fake-hubspot-client.js";
 import { RealHubSpotClient } from "./adapters/hubspot/real-hubspot-client.js";
+import { createSiteInbox } from "./application/connect-channel-account.js";
+import { HubSpotChannelAdmin } from "./adapters/hubspot/hubspot-channel-admin.js";
 import { HubSpotOAuthClient } from "./adapters/hubspot/hubspot-oauth-client.js";
 import { createMetaInboundWorker } from "./workers/meta-inbound-worker.js";
 import { HubSpotOutboundMirror } from "./workers/hubspot-outbound-mirror.js";
 import { createHubSpotChannelWorker } from "./workers/hubspot-channel-worker.js";
 import { QUEUE_TOPICS } from "./queue/topics.js";
-import type { MetaClient } from "./ports/meta-client.js";
 import type { HubSpotClient, HubSpotThreadTarget } from "./ports/hubspot-client.js";
 import type { Env } from "./config/env.js";
 import type { Pool } from "pg";
 
-function buildMetaClient(env: Env): MetaClient {
-  if (env.META_CLIENT_MODE === "fake") {
-    return new FakeMetaClient();
-  }
-  // Real mode is an explicit, deliberate choice (env default is "fake") — fail loudly and
-  // early if the token it needs isn't there, rather than constructing a client that will
-  // only fail once a message actually tries to go out.
-  if (!env.META_ACCESS_TOKEN) {
-    throw new Error("META_CLIENT_MODE=real requires META_ACCESS_TOKEN to be set");
-  }
-  return new RealMetaClient({ apiVersion: env.META_GRAPH_API_VERSION, accessToken: env.META_ACCESS_TOKEN });
+function suspendMetaConnection(pool: Pool, encryptedToken: string) {
+  return async (phoneNumberId: string) => {
+    await pool.query(
+      `update meta_waba_connections set status = 'suspended', updated_at = now()
+       where phone_number_id = $1 and access_token_enc = $2 and status = 'active'`, [phoneNumberId, encryptedToken],
+    );
+  };
+}
+
+function metaClientFromToken(env: Env, pool: Pool, encryptedToken: string, sendTimeoutMs?: number) {
+  return new RealMetaClient({
+    apiVersion: env.META_GRAPH_API_VERSION, accessToken: decrypt(encryptedToken, env.ENCRYPTION_KEY), sendTimeoutMs,
+    onAuthorizationFailure: suspendMetaConnection(pool, encryptedToken),
+  });
 }
 
 function buildHubSpotTokenStore(env: Env, pool: Pool): PostgresHubSpotTokenStore {
@@ -65,6 +72,7 @@ function buildHubSpotTokenStore(env: Env, pool: Pool): PostgresHubSpotTokenStore
     clientId: env.HUBSPOT_CLIENT_ID,
     clientSecret: env.HUBSPOT_CLIENT_SECRET,
     redirectUri: env.HUBSPOT_OAUTH_REDIRECT_URI,
+    apiVersion: env.HUBSPOT_OAUTH_API_VERSION,
   });
   return new PostgresHubSpotTokenStore({ pool, oauthClient, encryptionKey: env.ENCRYPTION_KEY });
 }
@@ -94,15 +102,12 @@ function buildContactWhatsAppCard(
   const owners = new ContactCardOwners(tokens, env.HUBSPOT_CRM_API_VERSION);
   const cardTemplates = env.META_CLIENT_MODE === "real"
     ? (encryptedToken: string) => new WhatsAppWorkflowTemplates(
-      env.META_GRAPH_API_VERSION, decrypt(encryptedToken, env.ENCRYPTION_KEY),
+      env.META_GRAPH_API_VERSION, decrypt(encryptedToken, env.ENCRYPTION_KEY), undefined,
+      suspendMetaConnection(pool, encryptedToken),
     )
     : undefined;
   const replies = new PostgresContactCardReplies(pool, (encryptedToken) => env.META_CLIENT_MODE === "real"
-    ? new RealMetaClient({
-      apiVersion: env.META_GRAPH_API_VERSION,
-      accessToken: decrypt(encryptedToken, env.ENCRYPTION_KEY),
-      sendTimeoutMs: 6000,
-    })
+    ? metaClientFromToken(env, pool, encryptedToken, 6000)
     : new FakeMetaClient(), cardTemplates);
   return {
     appId,
@@ -157,6 +162,18 @@ async function main(): Promise<void> {
     });
   });
   const origin = new URL(env.PUBLIC_BASE_URL).origin;
+  const siteWhatsApp = siteOnboarding && env.HUBSPOT_APP_ID && env.META_CLIENT_MODE === "real" &&
+    env.META_APP_ID && env.META_EMBEDDED_SIGNUP_CONFIG_ID && new URL(siteOnboarding.redirectUri).origin === origin
+    ? {
+      appId: env.META_APP_ID, configId: env.META_EMBEDDED_SIGNUP_CONFIG_ID, graphVersion: env.META_GRAPH_API_VERSION,
+      connect: createConnectWhatsApp({
+        pool, appId: env.HUBSPOT_APP_ID, encryptionKey: env.ENCRYPTION_KEY,
+        signup: new MetaEmbeddedSignup({ appId: env.META_APP_ID, appSecret: env.META_APP_SECRET,
+          apiVersion: env.META_GRAPH_API_VERSION }),
+        register: (phoneId, pin, accessToken) =>
+          new MetaPhoneRegistration({ apiVersion: env.META_GRAPH_API_VERSION, accessToken }).register(phoneId, pin),
+      }),
+    } : undefined;
   const billing = env.ZAPSPOT_BILLING_MODE === "stripe_test"
     ? new PostgresSiteBilling(pool, env.HUBSPOT_APP_ID!, new StripeBilling({
       key: env.STRIPE_SECRET_KEY, version: env.STRIPE_API_VERSION, origin, price: env.STRIPE_PRICE_ID,
@@ -167,6 +184,12 @@ async function main(): Promise<void> {
   }
   const billingAllowed = billing?.allowed.bind(billing);
   const hubSpotClient = buildHubSpotClient(env, tokens);
+  const siteInbox = siteOnboarding && env.HUBSPOT_APP_ID && env.HUBSPOT_CONVERSATIONS_API_VERSION &&
+    hubSpotClient instanceof RealHubSpotClient ? createSiteInbox({
+      pool, appId: env.HUBSPOT_APP_ID, hubSpot: hubSpotClient, token: tenantId => tokens.getValidAccessToken(tenantId),
+      admin: new HubSpotChannelAdmin({ appId: env.HUBSPOT_APP_ID,
+        customChannelsApiVersion: env.HUBSPOT_CUSTOM_CHANNELS_API_VERSION, tokenStore: tokens }),
+    }) : undefined;
   const tenantSetup = new PostgresTenantSetup(pool, env.HUBSPOT_APP_ID);
   const pilotFolderPortal = env.ZAPSPOT_INBOX_AUDIO_MIRROR_PORTAL || env.ZAPSPOT_INBOX_PORTAL ||
     (/^[1-9]\d*$/.test(env.HUBSPOT_SITE_ALLOWED_PORTALS) ? env.HUBSPOT_SITE_ALLOWED_PORTALS : "");
@@ -197,20 +220,16 @@ async function main(): Promise<void> {
   const outboundMirror = hubSpotClient instanceof RealHubSpotClient
     ? new HubSpotOutboundMirror(pool, hubSpotClient, reopenThread, uploadForTenant) : undefined;
   const media = env.WHATSAPP_MEDIA_ENABLED === "true" && env.META_CLIENT_MODE === "real"
-    ? new PostgresCardMedia(pool, boss, (encryptedToken) => new RealMetaClient({
-      apiVersion: env.META_GRAPH_API_VERSION,
-      accessToken: decrypt(encryptedToken, env.ENCRYPTION_KEY),
-    }), billingAllowed)
+    ? new PostgresCardMedia(pool, boss, encryptedToken => metaClientFromToken(env, pool, encryptedToken), billingAllowed)
     : undefined;
   const workflow = env.HUBSPOT_WORKFLOW_TEMPLATE_PILOT_PORTAL && env.HUBSPOT_APP_ID &&
     env.HUBSPOT_CLIENT_MODE === "real" && env.META_CLIENT_MODE === "real"
     ? new WorkflowSendTemplate({
       portalId: env.HUBSPOT_WORKFLOW_TEMPLATE_PILOT_PORTAL, appId: env.HUBSPOT_APP_ID, pool, boss, tokens,
       automationVersion: env.HUBSPOT_AUTOMATION_API_VERSION, billingAllowed,
-      clientFor: encrypted => new WhatsAppWorkflowTemplates(env.META_GRAPH_API_VERSION, decrypt(encrypted, env.ENCRYPTION_KEY)),
-      textClientFor: encrypted => new RealMetaClient({
-        apiVersion: env.META_GRAPH_API_VERSION, accessToken: decrypt(encrypted, env.ENCRYPTION_KEY), sendTimeoutMs: 7000,
-      }),
+      clientFor: encrypted => new WhatsAppWorkflowTemplates(env.META_GRAPH_API_VERSION,
+        decrypt(encrypted, env.ENCRYPTION_KEY), undefined, suspendMetaConnection(pool, encrypted)),
+      textClientFor: encrypted => metaClientFromToken(env, pool, encrypted, 7000),
     }) : undefined;
 
   const card = buildContactWhatsAppCard(env, pool, tokens, media, billingAllowed);
@@ -230,6 +249,8 @@ async function main(): Promise<void> {
     contactWhatsAppCard: card,
     webInbox,
     siteOnboarding,
+    siteWhatsApp,
+    siteInbox,
     siteBilling: billing && {
       origin, adminPassword: env.ZAPSPOT_BILLING_ADMIN_PASSWORD, webhookSecret: env.STRIPE_WEBHOOK_SECRET,
       checkout: billing.checkout.bind(billing), customerPortal: billing.customerPortal.bind(billing),
@@ -323,7 +344,18 @@ async function main(): Promise<void> {
     return;
   }
 
-  const metaClient = buildMetaClient(env);
+  const fakeMetaClient = new FakeMetaClient();
+  const connectedMetaClient = async (tenantId: string, phoneNumberId: string) => {
+    const result = await pool.query<{ access_token_enc: string }>(
+      `select w.access_token_enc from meta_waba_connections w join tenants t on t.id = w.tenant_id
+       where w.tenant_id = $1 and w.phone_number_id = $2 and w.status = 'active' and t.status = 'active'`,
+      [tenantId, phoneNumberId],
+    );
+    const connection = result.rows[0];
+    if (!connection) throw new Error("Active Meta connection unavailable");
+    return metaClientFromToken(env, pool, connection.access_token_enc);
+  };
+  const metaClientFor = env.META_CLIENT_MODE === "real" ? connectedMetaClient : async () => fakeMetaClient;
   logger.info(
     { metaClientMode: env.META_CLIENT_MODE, hubspotClientMode: env.HUBSPOT_CLIENT_MODE },
     "worker adapters selected",
@@ -338,20 +370,8 @@ async function main(): Promise<void> {
   };
   const processMedia = env.WHATSAPP_MEDIA_ENABLED === "true" && env.META_CLIENT_MODE === "real"
     ? createInboundMediaProcessor({ ...sharedWorkerDeps, hubSpotClient }, new PostgresInboundMediaStore(pool),
-      async (tenantId, phoneNumberId, mediaId, maxBytes) => {
-        const result = await pool.query<{ access_token_enc: string }>(
-          `select access_token_enc from meta_waba_connections
-           where tenant_id = $1 and phone_number_id = $2 and status = 'active'`,
-          [tenantId, phoneNumberId],
-        );
-        const connection = result.rows[0];
-        if (!connection) throw new Error("Active Meta media connection unavailable");
-        const client = new RealMetaClient({
-          apiVersion: env.META_GRAPH_API_VERSION,
-          accessToken: decrypt(connection.access_token_enc, env.ENCRYPTION_KEY),
-        });
-        return client.downloadMedia(phoneNumberId, mediaId, maxBytes);
-      },
+      async (tenantId, phoneNumberId, mediaId, maxBytes) =>
+        (await connectedMetaClient(tenantId, phoneNumberId)).downloadMedia(phoneNumberId, mediaId, maxBytes),
       uploadForTenant)
     : undefined;
 
@@ -369,7 +389,7 @@ async function main(): Promise<void> {
   await boss.work(
     QUEUE_TOPICS.HUBSPOT_CHANNEL_EVENT,
     { batchSize: 1 },
-    createHubSpotChannelWorker({ ...sharedWorkerDeps, hubSpotClient, metaClient,
+    createHubSpotChannelWorker({ ...sharedWorkerDeps, hubSpotClient, metaClientFor,
       mirror: outboundMirror ? {
         disposition: outboundMirror.disposition.bind(outboundMirror),
         defer: async data => {

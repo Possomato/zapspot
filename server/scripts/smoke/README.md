@@ -329,3 +329,43 @@ O roteiro usa cartão de teste. A versão do Stripe e as variáveis estão no
 Referências: [Checkout de assinatura](https://docs.stripe.com/api/checkout/sessions/create),
 [webhooks do Stripe Billing](https://docs.stripe.com/billing/subscriptions/webhooks) e
 [Portal do Cliente](https://docs.stripe.com/customer-management).
+
+
+## Onboarding público em portal de teste
+
+Use o perfil Gabriel do Chrome, um segundo portal HubSpot de teste e um
+número Meta de teste separado do piloto. A demonstração local com fixtures
+valida navegação e estado da interface. A homologação abaixo valida as APIs
+e o tráfego real entre os serviços.
+
+1. Aplique as migrações da branch no banco de homologação. Mantenha o
+   manifesto privado e autorize explicitamente o segundo portal no HubSpot e
+   em `HUBSPOT_SITE_ALLOWED_PORTALS`. Configure `HUBSPOT_OAUTH_API_VERSION=2026-09`
+   e `HUBSPOT_CONVERSATIONS_API_VERSION=2026-09`. Para validar também o
+   provisionamento automático, use `*` apenas no ambiente isolado depois de
+   instalar o build do manifesto com os escopos condicionais da branch. A
+   allowlist no app privado continua restringindo a concessão na HubSpot.
+2. Configure o app de teste da Meta com os IDs do app e do Facebook Login
+   for Business. Use HTTPS em um domínio autorizado. Confira o callback Meta
+   de homologação e os webhooks exigidos. Use um administrador ou testador do
+   app até a aprovação para clientes externos.
+3. Entre pelo site, autorize a HubSpot e verifique o checklist. Em Stripe
+   sandbox, confirme o redirecionamento para `/conta` antes do WhatsApp e a
+   criação do job de propriedades independente do pagamento. Confira
+   Contatos, Empresas, Negócios e a pasta quando os escopos de Files foram
+   concedidos.
+4. Conclua o Embedded Signup para o número separado, selecione o Inbox e
+   confirme que repetir a conexão preserva a mesma conta de canal. Envie uma
+   mensagem de teste pelo WhatsApp, confirme que ela aparece só no portal
+   novo e responda pelo Inbox até o recibo `delivered`.
+5. Adicione o card aos layouts e confira sua abertura. Confira que as
+   definições das ações aparecem no editor de workflows. A execução dos
+   workflows continua condicionada ao portal configurado para o piloto.
+6. Desinstale o app no segundo portal após o aceite e provoque o refresh.
+   Confira a suspensão. Reinstale e confirme o mesmo tenant ativo. Revalide
+   o piloto sem alterar seu número, Inbox ou callback.
+
+A distribuição `marketplace` depende da revisão do Boni, do AUP e das URLs
+reais de suporte. Publique somente após confirmar os pré-requisitos de HubSpot
+e Meta. Registre em `docs/status.md` a evidência local, as chamadas isoladas e o
+resultado ponta a ponta.

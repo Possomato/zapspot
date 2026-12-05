@@ -515,32 +515,40 @@ O botão abriu a seleção de contas real da HubSpot para o app de teste.
 A troca de código e a tela pós-autorização foram verificadas com doubles.
 O modo local de demonstração está disponível via `npm run preview:site`.
 
-**Onboarding público (2026-12-05, Fase 1 implementada localmente).** No modo
-explícito `HUBSPOT_SITE_ALLOWED_PORTALS=*`, o OAuth solicita os escopos de
-provisionamento e enfileira o job `tenant-provision` na mesma transação dos
-tokens. O worker provisiona propriedades em Contatos, Empresas e Negócios e
-registra o progresso em `tenant_setup`. Com `files.read` e `files.write`, o
-worker localiza ou cria a pasta do portal. O upload continua privado. O modo
-com lista preserva os escopos e a instalação do piloto. O Inbox web fica
-vinculado ao portal configurado, inclusive com OAuth aberto.
+**Onboarding público (2026-12-05, fases 1–3 implementadas localmente).**
+Com `HUBSPOT_SITE_ALLOWED_PORTALS=*`, o OAuth enfileira o provisionamento
+de Contatos, Empresas, Negócios e da pasta de arquivos por portal. O
+Embedded Signup v5 conecta um número por portal, verifica a relação entre
+número e conta Meta e preserva o PIN cifrado em uma reserva inativa até o
+registro ser confirmado. A etapa seguinte vincula o número ao Inbox escolhido,
+recupera contas de canal já criadas e exibe o checklist. Respostas do Inbox
+usam o token da conexão do tenant. Uma revogação do refresh HubSpot suspende
+o portal até nova instalação. Um HTTP 401 em envio Meta suspende a conexão
+até nova autorização do mesmo número.
 
-- **Local.** 176 testes com Postgres descartável e APIs simuladas. Migração
-  verificada em up/down/up, typecheck do servidor e dos scripts e build aprovados.
-  O teste com pg-boss local confirmou a deduplicação do job pendente, a política
-  de retentativa e o rollback conjunto da autorização e do job.
-- **Chamadas isoladas.** Consultada a documentação oficial da HubSpot sobre
-  propriedades e pastas. Nenhuma chamada autenticada nesta fase.
-- **Ponta a ponta.** Pendente em um segundo portal de teste. O manifesto ainda
-  usa distribuição privada e a fase está na branch `codex/public-onboarding`,
-  sem deploy. O escopo para criar propriedades e grupos em Leads fica pendente
-  de confirmação na documentação ou em homologação.
-- **Próximo passo.** Boni revisa a Fase 1. Em seguida, iniciar o adapter da
-  Tarefa 6 e confirmar a versão do Embedded Signup. Antes da abertura pública,
-  validar o tier HubSpot e concluir os pré-requisitos externos de HubSpot e Meta
-  listados na Fase 0.
+- **Local.** 187 testes passaram com Postgres e pg-boss descartáveis, APIs
+  simuladas, migração up/down/up, typechecks e builds do servidor e do site. O fluxo de
+  cobrança sandbox envia um portal sem assinatura para `/conta` antes do
+  WhatsApp. O job de provisionamento nasce no callback, independente da
+  cobrança. O proxy Next devolveu HTTP 200 para a página e o JavaScript.
+- **Chrome.** No perfil Gabriel, a demonstração com OAuth e SDK da Meta
+  simulados completou a escolha do Inbox Comercial e exibiu
+  “Canal WhatsApp conectado”. Nenhum portal real foi alterado.
+- **Chamadas isoladas.** Somente documentação pública da HubSpot e da Meta.
+  Nenhuma chamada autenticada de setup ou mensagem.
+- **Ponta a ponta.** Pendente com segundo portal HubSpot de teste e um número
+  Meta de teste separado. O manifesto segue `private`. Para abrir a distribuição,
+  confirmar o tier HubSpot, o AUP, as páginas reais de suporte, as permissões
+  Meta e o callback padrão. A criação automática de propriedades para Leads
+  continua pendente de confirmação do escopo. Card segue com inserção manual
+  no layout. A execução de workflows segue limitada à configuração do piloto.
+- **Próximo passo.** Rodar o roteiro de homologação em um segundo portal
+  permitido, via Chrome no perfil Gabriel. Só depois avaliar a distribuição
+  do Marketplace e ativar o curinga fora de teste.
 
 [Plano de implementação](superpowers/plans/2026-12-05-public-onboarding.md) ·
-[Arquitetura do OAuth](architecture.md#oauth)
+[Arquitetura do OAuth](architecture.md#oauth) ·
+[Roteiro manual](../server/scripts/smoke/README.md#onboarding-público-em-portal-de-teste)
 
 ### Hospedagem na Vercel
 
