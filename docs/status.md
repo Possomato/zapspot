@@ -674,6 +674,11 @@ até nova autorização do mesmo número.
   reinstalação pelo site → o mesmo tenant volta a `active` e o refresh funciona.
   **Falta na Tarefa 15:** WhatsApp, Inbox, troca de mensagens no portal novo e
   regressão do piloto depois disso; dependem da Meta liberar o Embedded Signup.
+  Roteiro para destravar (verificação da empresa, Tech Provider, configurações
+  básicas pendentes, vídeos e descrições das duas permissões):
+  [meta-app-review.md](meta-app-review.md). No app Meta faltam as URLs de
+  privacidade, termos, exclusão de dados e site; o site não tem `/privacidade`
+  nem `/termos`.
 
 [Plano de implementação](superpowers/plans/2026-12-05-public-onboarding.md) ·
 [Arquitetura do OAuth](architecture.md#oauth) ·
