@@ -645,9 +645,25 @@ até nova autorização do mesmo número.
   conclui depois de a HubSpot aceitar o callback `/complete`: **os escopos
   `workflows.all.*` bastam para o callback**, sem o legado `automation`.
   Nenhum job falhou. Depois disso, o app antigo `56758508` foi desinstalado do
-  `52159134`; só o `65318019` segue instalado. **Próximo passo:** Tarefa 15 no
-  portal `52417637` (instalação aberta pelo site, provisionamento, Embedded
-  Signup com outro número de teste, Inbox, desinstalar/reinstalar).
+  `52159134`; só o `65318019` segue instalado.
+- **Tarefa 15 no portal `52417637`, 2026-12-05: parcial, bloqueada na Meta.**
+  Instalação aberta pelo site funcionou (escolha do portal na tela da HubSpot,
+  aceite do app não verificado, escopos opcionais de Files concedidos); sem
+  passar por `/conta`. Provisionamento concluiu em menos de 20 s: 9
+  propriedades `zapspot_*` em contatos, empresas e negócios (o código cobre só
+  esses três; Leads fica sem propriedades) e pasta pronta segundo o checklist.
+  **Embedded Signup bloqueado:** a janela da Meta mostra "Inob não pode integrar
+  clientes no momento". O portfólio `630652490851373` (dono do app Meta
+  `1585311196219909`) não iniciou a verificação da empresa nem a integração
+  como Provedor de Tecnologia; as permissões `whatsapp_business_*` estão só
+  "Pronto para teste". Pela doc da Meta, integrar clientes exige ser Tech
+  Provider com acesso avançado (App Review) e empresa verificada. Isso é decisão
+  e documentação do Boni (CNPJ, termos, vídeos do App Review). Achado à parte:
+  "Continuar como…" numa autorização anterior devolvia só o `code`, sem o
+  evento `FINISH`, e a página esperava 15 min; o commit `a953377` encerra a
+  espera em 10 s e orienta "Editar configurações" (ainda não implantado na VPS).
+  **Falta na Tarefa 15:** WhatsApp, Inbox e troca de mensagens no portal novo
+  (dependem da Meta), card e ações de workflow visíveis, desinstalar/reinstalar.
 
 [Plano de implementação](superpowers/plans/2026-12-05-public-onboarding.md) ·
 [Arquitetura do OAuth](architecture.md#oauth) ·
