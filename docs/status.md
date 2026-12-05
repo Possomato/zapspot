@@ -30,10 +30,14 @@ assinatura válida, processados. Os dois envios têm chave de idempotência
 evento chegou em `webhook_events_hubspot`. Os recibos ficam em
 `webhook_events_meta` (o card lê dali); `messages.status` da saída permanece
 `sent` por desenho. Seis jobs concluídos, sem wamid nem ID da HubSpot
-duplicados. **Aceitos na VPS:** entrada, texto e modelo pelo card. **Próximo
-passo:** responder pelo Inbox Comercial (Conversas) para exercitar o callback
-do canal `3718607` na VPS; depois os dois workflows, catálogo e anexos; por
-fim a limpeza do roteiro e o alerta externo. [Roteiro do corte](superpowers/plans/2026-12-04-vps-cutover-runbook.md).
+duplicados. Às 00:10:15 uma resposta pelo Inbox Comercial chegou ao callback
+do canal `3718607` na VPS (evento HubSpot processado), saiu às 00:10:17 com
+wamid e recebeu da Meta `sent` e `delivered` com assinatura válida. Nove jobs
+concluídos desde o corte; sem duplicata de wamid, ID da HubSpot ou chave de
+idempotência. **Aceitos na VPS:** entrada, resposta pelo Inbox Comercial, texto
+e modelo pelo card. **Próximo passo:** os dois workflows, catálogo e anexos em
+testes separados; depois a limpeza do roteiro (transferência, base de ensaio,
+Vercel e Neon só após o aceite completo) e o alerta externo. [Roteiro do corte](superpowers/plans/2026-12-04-vps-cutover-runbook.md).
 
 **Local.** Passaram 161 testes com Postgres isolado, build, typechecks e
 verificações sintéticas de atualização do card e do Inbox. O preflight
