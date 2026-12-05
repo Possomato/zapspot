@@ -7,6 +7,7 @@ const messages = {
   phone_in_use: "Este número já está associado a uma conexão do ZapSpot.",
   number_already_connected: "Este portal já tem um número. Escolha o mesmo número para reconectar.",
   incomplete: "A Meta não retornou um número verificável. Abra a configuração para tentar novamente.",
+  previous_settings: "A Meta reaproveitou uma autorização anterior sem mostrar o número. Abra a configuração de novo e escolha \"Editar configurações\" na janela da Meta.",
   unsupported: "Escolha um número para a API do WhatsApp na configuração da Meta.",
   canceled: "Configuração cancelada. Você pode tentar novamente.",
   unavailable: "A configuração da Meta não carregou. Recarregue a página para tentar novamente.",
@@ -85,6 +86,11 @@ button.addEventListener("click", () => {
       const code = response?.authResponse?.code;
       if (!code) return finish("canceled");
       attempt.code = code;
+      // "Continue as…" on a previous grant returns a code without the WA_EMBEDDED_SIGNUP FINISH message.
+      if (!attempt.signup) {
+        window.clearTimeout(attempt.timeout);
+        attempt.timeout = window.setTimeout(() => finish("previous_settings"), 10 * 1000);
+      }
       void submit();
     }, {
       config_id: root.dataset.configId,
