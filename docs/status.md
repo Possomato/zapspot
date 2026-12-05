@@ -662,8 +662,15 @@ até nova autorização do mesmo número.
   "Continuar como…" numa autorização anterior devolvia só o `code`, sem o
   evento `FINISH`, e a página esperava 15 min; o commit `a953377` encerra a
   espera em 10 s e orienta "Editar configurações" (ainda não implantado na VPS).
-  **Falta na Tarefa 15:** WhatsApp, Inbox e troca de mensagens no portal novo
-  (dependem da Meta), card e ações de workflow visíveis, desinstalar/reinstalar.
+  Sem depender da Meta, também passaram no portal novo: card do app no layout
+  de Contato (carrega e aplica a autorização por contato; com contato sem
+  proprietário mostra "Histórico indisponível", como previsto); as duas ações
+  (`1-281111148` texto e `1-281111581` modelo) aparecem no editor de um workflow
+  de contatos (workflow de teste `1943445109`, desligado); desinstalação →
+  token expirado à força no worker → refresh recusado → tenant `suspended`;
+  reinstalação pelo site → o mesmo tenant volta a `active` e o refresh funciona.
+  **Falta na Tarefa 15:** WhatsApp, Inbox, troca de mensagens no portal novo e
+  regressão do piloto depois disso; dependem da Meta liberar o Embedded Signup.
 
 [Plano de implementação](superpowers/plans/2026-12-05-public-onboarding.md) ·
 [Arquitetura do OAuth](architecture.md#oauth) ·
