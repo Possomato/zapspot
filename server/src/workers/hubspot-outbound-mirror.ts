@@ -2,20 +2,24 @@ import type { Pool } from "pg";
 import type { HubSpotThreadTarget } from "../ports/hubspot-client.js";
 import { brazilianPhoneCandidates, metaDigitsToE164 } from "../domain/phone.js";
 import type { RealHubSpotClient } from "../adapters/hubspot/real-hubspot-client.js";
+import { hubSpotFileName, hubSpotFileUsage } from "../domain/whatsapp-media.js";
 
 type Mirror = {
   id: string; tenant_id: string; hubspot_channel_id: string; hubspot_channel_account_id: string;
   sender_phone: string; recipient_phone: string; text_body: string; sent_at: Date;
   integration_idempotency_id: string; was_uncertain: boolean; hubspot_thread_id: string | null;
   hubspot_contact_id: string; attachment_id: string | null; hubspot_file_id: string | null;
+  kind: string | null; mime_type: string | null; filename: string | null; is_voice: boolean | null;
 };
+
+export type UploadMirrorFile = (input: { tenantId: string; name: string; mimeType: string; bytes: Buffer }) => Promise<string>;
 
 export class HubSpotOutboundMirror {
   constructor(
     private readonly pool: Pool,
     private readonly client: Pick<RealHubSpotClient, "publishOutboundText">,
     private readonly reopenThread?: (target: HubSpotThreadTarget) => Promise<void>,
-    private readonly uploadVoice?: (input: { tenantId: string; name: string; bytes: Buffer }) => Promise<string>,
+    private readonly uploadFile?: UploadMirrorFile,
   ) {}
 
   async publishNext(tenantId: string, contactId?: string): Promise<boolean> {
@@ -26,7 +30,8 @@ export class HubSpotOutboundMirror {
                 ca.delivery_identifier_value as sender_phone, c.phone_e164 as recipient_phone,
                 m.text_body, m.sent_at, m.integration_idempotency_id,
                 m.hubspot_mirror_uncertain as was_uncertain, v.hubspot_conversation_thread_id as hubspot_thread_id,
-                c.hubspot_contact_id, a.id as attachment_id, a.hubspot_file_id
+                c.hubspot_contact_id, a.id as attachment_id, a.hubspot_file_id,
+                a.kind, a.mime_type, a.filename, a.is_voice
          from messages m
          join contacts_map c on c.id = m.contact_id and c.tenant_id = m.tenant_id
          join channel_accounts ca on ca.id = m.channel_account_id and ca.tenant_id = m.tenant_id
@@ -34,14 +39,14 @@ export class HubSpotOutboundMirror {
          left join conversations v on v.tenant_id = m.tenant_id and v.channel_account_id = m.channel_account_id
            and v.contact_id = m.contact_id
          left join lateral (
-           select id, hubspot_file_id from message_attachments
-           where message_id = m.id and is_voice and private_bytes is not null
+           select id, hubspot_file_id, kind, mime_type, filename, is_voice from message_attachments
+           where message_id = m.id and private_bytes is not null
            order by id limit 1
          ) a on $3::boolean
          where m.tenant_id = $1 and ($2::text is null or c.hubspot_contact_id = $2)
            and m.direction = 'outbound' and (
              (m.content_type in ('text', 'template') and m.text_body <> '') or
-             ($3::boolean and m.content_type = 'audio' and a.id is not null)
+             ($3::boolean and m.content_type in ('audio', 'image', 'document') and a.id is not null)
            )
            and (m.status in ('sent', 'delivered', 'read', 'played') or m.hubspot_mirror_uncertain)
            and m.wamid is not null and m.sent_at is not null
@@ -52,7 +57,7 @@ export class HubSpotOutboundMirror {
        )
        update messages m
        set hubspot_mirror_uncertain = true, hubspot_mirror_due_at = now() + interval '2 minutes'
-       from pending p where m.id = p.id returning p.*`, [tenantId, contactId ?? null, Boolean(this.uploadVoice && !contactId)],
+       from pending p where m.id = p.id returning p.*`, [tenantId, contactId ?? null, Boolean(this.uploadFile && !contactId)],
     );
     const message = rows[0];
     if (!message) return false;
@@ -66,19 +71,20 @@ export class HubSpotOutboundMirror {
         channelAccountId: message.hubspot_channel_account_id,
       });
     }
-    let voiceFileId = message.hubspot_file_id ?? undefined;
-    if (message.attachment_id && !voiceFileId && this.uploadVoice) {
+    let fileId = message.hubspot_file_id ?? undefined;
+    if (message.attachment_id && !fileId && this.uploadFile) {
       try {
         const { rows: [file] } = await this.pool.query<{ private_bytes: Buffer }>(
           "select private_bytes from message_attachments where id = $1 and message_id = $2",
           [message.attachment_id, message.id],
         );
-        if (!file) throw new Error("Voice attachment unavailable");
-        voiceFileId = await this.uploadVoice({
-          tenantId, name: `zapspot-${message.id}.ogg`, bytes: file.private_bytes,
+        if (!file) throw new Error("Attachment unavailable");
+        const mimeType = message.mime_type ?? "application/octet-stream";
+        fileId = await this.uploadFile({
+          tenantId, name: hubSpotFileName(message.id, mimeType, message.filename), mimeType, bytes: file.private_bytes,
         });
         await this.pool.query("update message_attachments set hubspot_file_id = $2 where id = $1",
-          [message.attachment_id, voiceFileId]);
+          [message.attachment_id, fileId]);
       } catch (error) {
         await this.pool.query("update messages set hubspot_mirror_uncertain = $2 where id = $1",
           [message.id, message.was_uncertain]);
@@ -95,7 +101,9 @@ export class HubSpotOutboundMirror {
       text: message.text_body,
       timestamp: message.sent_at,
       senderActorId: agent ? `A-${agent}` : undefined,
-      voiceFileId,
+      attachment: fileId
+        ? { fileId, fileUsageType: hubSpotFileUsage(message.kind ?? "", Boolean(message.is_voice)) }
+        : undefined,
     });
 
     if ("id" in result) {
@@ -123,7 +131,7 @@ export class HubSpotOutboundMirror {
        join messages m on m.channel_account_id = ca.id and m.tenant_id = ca.tenant_id
        join contacts_map c on c.id = m.contact_id and c.tenant_id = m.tenant_id
        where ca.hubspot_channel_account_id = $1 and ca.tenant_id = $4
-         and m.direction = 'outbound' and m.content_type in ('text', 'template', 'audio')
+         and m.direction = 'outbound' and m.content_type in ('text', 'template', 'audio', 'image', 'document')
          and (m.integration_idempotency_id like 'card:%' or m.integration_idempotency_id like 'workflow:%')
          and (m.hubspot_message_id = $2 or m.hubspot_mirror_uncertain)`,
       [channelAccountId, hubspotMessageId, brazilianPhoneCandidates(metaDigitsToE164(phone)), tenantId],

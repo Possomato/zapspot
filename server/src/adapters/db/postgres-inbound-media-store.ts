@@ -1,5 +1,5 @@
 import type { Pool } from "pg";
-import type { InboundMediaStore } from "../../application/process-inbound-media.js";
+import type { InboundMediaStore, PendingInboxMedia } from "../../application/process-inbound-media.js";
 
 export class PostgresInboundMediaStore implements InboundMediaStore {
   constructor(private readonly pool: Pool) {}
@@ -11,6 +11,30 @@ export class PostgresInboundMediaStore implements InboundMediaStore {
       [tenantId, wamid],
     );
     return result.rowCount === 1;
+  }
+
+  async pendingInbox(tenantId: string, wamid: string): Promise<PendingInboxMedia | null> {
+    const result = await this.pool.query<PendingInboxMedia>(
+      `select m.id as "messageId", a.id as "attachmentId", a.hubspot_file_id as "hubspotFileId",
+              a.mime_type as "mimeType", a.filename, m.text_body as caption, a.private_bytes as bytes
+       from messages m join message_attachments a on a.message_id = m.id
+       where m.tenant_id = $1 and m.wamid = $2 and m.direction = 'inbound'
+         and m.hubspot_message_id is null and a.private_bytes is not null
+       order by a.id limit 1`,
+      [tenantId, wamid],
+    );
+    return result.rows[0] ?? null;
+  }
+
+  async recordFileId(attachmentId: string, hubspotFileId: string): Promise<void> {
+    await this.pool.query("update message_attachments set hubspot_file_id = $2 where id = $1", [attachmentId, hubspotFileId]);
+  }
+
+  async markPublished(messageId: string, hubspotMessageId: string): Promise<void> {
+    await this.pool.query(
+      "update messages set status = 'delivered', hubspot_message_id = $2 where id = $1 and hubspot_message_id is null",
+      [messageId, hubspotMessageId],
+    );
   }
 
   async save(input: Parameters<InboundMediaStore["save"]>[0]): Promise<void> {

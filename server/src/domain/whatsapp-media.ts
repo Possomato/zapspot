@@ -20,3 +20,21 @@ export function detectWhatsAppMedia(bytes: Buffer) {
   }
   return null;
 }
+
+/** How the HubSpot Inbox should preview a mirrored WhatsApp file (custom channels `fileUsageType`). */
+export function hubSpotFileUsage(kind: string, isVoice: boolean) {
+  if (kind === "image") return "IMAGE" as const;
+  if (kind === "audio") return isVoice ? "VOICE_RECORDING" as const : "AUDIO" as const;
+  return "OTHER" as const;
+}
+
+const extensions: Record<string, string> = {
+  "image/png": "png", "image/jpeg": "jpg", "application/pdf": "pdf", "audio/ogg": "ogg", "audio/mpeg": "mp3",
+};
+
+/** File name for the HubSpot copy: the sender's name for documents, a neutral one otherwise. */
+export function hubSpotFileName(messageId: string, mimeType: string, filename?: string | null) {
+  const extension = extensions[mimeType] ?? "bin";
+  if (filename && filename.toLowerCase().endsWith(`.${extension}`)) return filename;
+  return `zapspot-${messageId}.${extension}`;
+}

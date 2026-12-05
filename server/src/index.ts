@@ -180,7 +180,7 @@ async function main(): Promise<void> {
     } : undefined;
   const outboundMirror = hubSpotClient instanceof RealHubSpotClient
     ? new HubSpotOutboundMirror(pool, hubSpotClient, reopenThread,
-      env.ZAPSPOT_INBOX_AUDIO_MIRROR_FOLDER_ID ? (input) => hubSpotClient.uploadPrivateVoiceFile({
+      env.ZAPSPOT_INBOX_AUDIO_MIRROR_FOLDER_ID ? (input) => hubSpotClient.uploadPrivateFile({
         ...input, apiVersion: env.HUBSPOT_FILES_API_VERSION, folderId: env.ZAPSPOT_INBOX_AUDIO_MIRROR_FOLDER_ID,
       }) : undefined) : undefined;
   const media = env.WHATSAPP_MEDIA_ENABLED === "true" && env.META_CLIENT_MODE === "real"
@@ -338,7 +338,12 @@ async function main(): Promise<void> {
           accessToken: decrypt(connection.access_token_enc, env.ENCRYPTION_KEY),
         });
         return client.downloadMedia(phoneNumberId, mediaId, maxBytes);
-      })
+      },
+      hubSpotClient instanceof RealHubSpotClient && env.ZAPSPOT_INBOX_AUDIO_MIRROR_FOLDER_ID
+        ? (input) => hubSpotClient.uploadPrivateFile({
+          ...input, apiVersion: env.HUBSPOT_FILES_API_VERSION, folderId: env.ZAPSPOT_INBOX_AUDIO_MIRROR_FOLDER_ID,
+        })
+        : undefined)
     : undefined;
 
   // batchSize: 1 — see docs/architecture.md, "Fase 2 — correções", item 4: our idempotent

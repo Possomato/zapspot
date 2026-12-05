@@ -176,9 +176,55 @@ describe.skipIf(!databaseUrl)("Postgres repositories (real Postgres)", () => {
     await pool.query("update messages set hubspot_mirror_due_at = now() where id = $1", [message!.id]);
     await expect(mirror.publishNext(tenantId)).resolves.toBe(true);
     expect(upload).toHaveBeenCalledTimes(1);
-    expect(upload).toHaveBeenCalledWith({ tenantId, bytes, name: `zapspot-${message!.id}.ogg` });
-    expect(publish).toHaveBeenLastCalledWith(expect.objectContaining({ text: "", voiceFileId: "1234" }));
+    expect(upload).toHaveBeenCalledWith({ tenantId, bytes, mimeType: "audio/ogg", name: `zapspot-${message!.id}.ogg` });
+    expect(publish).toHaveBeenLastCalledWith(expect.objectContaining({
+      text: "", attachment: { fileId: "1234", fileUsageType: "VOICE_RECORDING" },
+    }));
     await expect(mirror.disposition(tenantId, hubspotChannelAccountId, "hs-voice-message", phone)).resolves.toBe("mirrored");
+  });
+
+  it("mirrors a card PDF to the Inbox as a file attachment with its original name", async () => {
+    const phone = "+15555550225";
+    const contact = await contacts.upsert(tenantId, phone, "hs-pdf-contact");
+    const { rows: [message] } = await pool.query<{ id: string }>(
+      `insert into messages (tenant_id, channel_account_id, contact_id, direction, status,
+         integration_idempotency_id, content_type, text_body, wamid, sent_at)
+       values ($1, $2, $3, 'outbound', 'sent', $4, 'document', 'Segue o PDF', $5, now())
+       returning id`, [tenantId, channelAccountId, contact.id, `card:42:1:${randomUUID()}`, randomUUID()],
+    );
+    const bytes = Buffer.from("%PDF-1.4 synthetic");
+    await pool.query(
+      `insert into message_attachments (message_id, kind, mime_type, filename, private_bytes, is_voice)
+       values ($1, 'document', 'application/pdf', 'proposta.pdf', $2, false)`, [message!.id, bytes],
+    );
+    const publish = vi.fn().mockResolvedValue({ id: "hs-pdf-message" });
+    const upload = vi.fn(async () => "5678");
+    const mirror = new HubSpotOutboundMirror(pool, { publishOutboundText: publish }, undefined, upload);
+    while (await mirror.publishNext(tenantId)) { /* drain earlier fixtures */ }
+    expect(upload).toHaveBeenCalledWith({ tenantId, bytes, mimeType: "application/pdf", name: "proposta.pdf" });
+    expect(publish).toHaveBeenCalledWith(expect.objectContaining({
+      text: "Segue o PDF", attachment: { fileId: "5678", fileUsageType: "OTHER" },
+    }));
+    await expect(mirror.disposition(tenantId, hubspotChannelAccountId, "hs-pdf-message", phone)).resolves.toBe("mirrored");
+  });
+
+  it("returns saved inbound media until it is published to the Inbox", async () => {
+    const contact = await contacts.upsert(tenantId, "+5511999998871", "hs-inbox-media-contact");
+    const store = new PostgresInboundMediaStore(pool);
+    const wamid = `wamid.${randomUUID()}`;
+    const bytes = Buffer.from("\x89PNG synthetic");
+    await store.save({
+      tenantId, channelAccountId, contactId: contact.id, id: wamid, mediaId: "synthetic-image",
+      from: "5511999998871", type: "image", mimeType: "image/png", caption: "foto", receivedAt: new Date(), bytes,
+    });
+    const pending = await store.pendingInbox(tenantId, wamid);
+    expect(pending).toMatchObject({ hubspotFileId: null, mimeType: "image/png", caption: "foto", bytes });
+    await store.recordFileId(pending!.attachmentId, "999");
+    expect(await store.pendingInbox(tenantId, wamid)).toMatchObject({ hubspotFileId: "999" });
+    await store.markPublished(pending!.messageId, "hs-inbound-media");
+    expect(await store.pendingInbox(tenantId, wamid)).toBeNull();
+    const { rows: [row] } = await pool.query("select status, hubspot_message_id from messages where id = $1", [pending!.messageId]);
+    expect(row).toEqual({ status: "delivered", hubspot_message_id: "hs-inbound-media" });
   });
 
   it("stores media once across concurrent retries and scopes the private bytes to the contact", async () => {

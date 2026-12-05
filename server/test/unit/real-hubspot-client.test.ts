@@ -101,14 +101,29 @@ describe("RealHubSpotClient (against a local fake HubSpot API server)", () => {
       return { id: "hubspot-voice" };
     });
     const client = await startAndBuildClient();
-    const voiceFileId = await client.uploadPrivateVoiceFile({
+    const fileId = await client.uploadPrivateFile({
       tenantId: "tenant", apiVersion: CUSTOM_CHANNELS_API_VERSION, folderId: "123",
-      name: "fixture.ogg", bytes: Buffer.from("synthetic audio"),
+      name: "fixture.ogg", mimeType: "audio/ogg", bytes: Buffer.from("synthetic audio"),
     });
     await expect(client.publishOutboundText({
       tenantId: "tenant", channelId: "channel", channelAccountId: "account", messageId: "recording",
-      senderPhone: "+15555550100", recipientPhone: "+16505551234", text: "", timestamp: new Date(), voiceFileId,
+      senderPhone: "+15555550100", recipientPhone: "+16505551234", text: "", timestamp: new Date(),
+      attachment: { fileId, fileUsageType: "VOICE_RECORDING" },
     })).resolves.toEqual({ id: "hubspot-voice" });
+  });
+
+  it("publishes an incoming message with a file attachment", async () => {
+    server.post(`/conversations/custom-channels/${CUSTOM_CHANNELS_API_VERSION}/:channelId/messages`, async (request) => {
+      expect(request.body).toMatchObject({ messageDirection: "INCOMING", text: "",
+        attachments: [{ type: "FILE", fileId: "777", fileUsageType: "OTHER" }] });
+      return { id: "hubspot-file" };
+    });
+    const client = await startAndBuildClient();
+    await expect(client.publishInboundMessage({
+      tenantId: "tenant", channelId: "channel", channelAccountId: "account", integrationIdempotencyId: "wamid.file",
+      text: "", senderDeliveryIdentifier: { type: "HS_PHONE_NUMBER", value: "+16505551234" },
+      attachment: { fileId: "777", fileUsageType: "OTHER" },
+    })).resolves.toMatchObject({ hubspotMessageId: "hubspot-file" });
   });
 
   it("reopens only the closed, unarchived thread for the same channel account and contact", async () => {

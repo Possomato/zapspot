@@ -1,5 +1,6 @@
 import type {
   FindOrCreateContactByPhoneResult,
+  HubSpotFileAttachment,
   HubSpotClient,
   HubSpotThreadTarget,
   PublishInboundMessageParams,
@@ -61,6 +62,7 @@ export class RealHubSpotClient implements HubSpotClient {
         recipients: params.recipientDeliveryIdentifier
           ? [{ deliveryIdentifier: params.recipientDeliveryIdentifier }]
           : undefined,
+        ...(params.attachment ? { attachments: [{ type: "FILE", ...params.attachment }] } : {}),
       }),
     });
 
@@ -138,12 +140,12 @@ export class RealHubSpotClient implements HubSpotClient {
     return { hubspotContactId: created.id, isNew: true };
   }
 
-  async uploadPrivateVoiceFile(params: {
-    tenantId: string; apiVersion: string; folderId: string; name: string; bytes: Buffer;
+  async uploadPrivateFile(params: {
+    tenantId: string; apiVersion: string; folderId: string; name: string; mimeType: string; bytes: Buffer;
   }): Promise<string> {
     const token = await this.options.tokenStore.getValidAccessToken(params.tenantId);
     const form = new FormData();
-    form.set("file", new Blob([new Uint8Array(params.bytes)], { type: "audio/ogg" }), params.name);
+    form.set("file", new Blob([new Uint8Array(params.bytes)], { type: params.mimeType }), params.name);
     form.set("fileName", params.name);
     form.set("folderId", params.folderId);
     form.set("options", JSON.stringify({ access: "PRIVATE" }));
@@ -153,7 +155,7 @@ export class RealHubSpotClient implements HubSpotClient {
     });
     if (!response.ok) {
       await response.body?.cancel();
-      throw new Error(`HubSpot private voice upload HTTP ${response.status}`);
+      throw new Error(`HubSpot private file upload HTTP ${response.status}`);
     }
     const payload = await response.json() as { id?: unknown };
     if (typeof payload.id !== "string" || !/^\d+$/.test(payload.id)) throw new Error("Missing HubSpot file ID");
@@ -163,7 +165,7 @@ export class RealHubSpotClient implements HubSpotClient {
   async publishOutboundText(params: {
     tenantId: string; channelId: string; channelAccountId: string; messageId: string;
     senderPhone: string; recipientPhone: string; text: string; timestamp: Date; senderActorId?: string;
-    voiceFileId?: string;
+    attachment?: HubSpotFileAttachment;
   }): Promise<{ id: string } | { httpStatus: number }> {
     const token = await this.options.tokenStore.getValidAccessToken(params.tenantId);
     const url = `${this.baseUrl}/conversations/custom-channels/${this.options.customChannelsApiVersion}/${encodeURIComponent(params.channelId)}/messages`;
@@ -182,9 +184,7 @@ export class RealHubSpotClient implements HubSpotClient {
         senders: [{ deliveryIdentifier: { type: "HS_PHONE_NUMBER", value: params.senderPhone } }],
         recipients: [{ deliveryIdentifier: { type: "HS_PHONE_NUMBER", value: params.recipientPhone } }],
         senderActorId: params.senderActorId,
-        ...(params.voiceFileId ? { attachments: [{
-          type: "FILE", fileId: params.voiceFileId, fileUsageType: "VOICE_RECORDING",
-        }] } : {}),
+        ...(params.attachment ? { attachments: [{ type: "FILE", ...params.attachment }] } : {}),
       }),
     });
     if (!response.ok) {

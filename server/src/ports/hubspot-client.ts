@@ -5,6 +5,12 @@ export interface HubSpotThreadTarget {
   channelAccountId: string;
 }
 
+/** Custom channels `FileAttachment`: a file already uploaded through the Files API. */
+export interface HubSpotFileAttachment {
+  fileId: string;
+  fileUsageType: "IMAGE" | "AUDIO" | "VOICE_RECORDING" | "STICKER" | "OTHER";
+}
+
 export interface PublishInboundMessageParams {
   /** Which tenant's OAuth access token to use (RealHubSpotClient resolves/refreshes it via
    * HubSpotTokenStore) — added in Fase 3; the fake ignores it. */
@@ -16,6 +22,7 @@ export interface PublishInboundMessageParams {
   senderDeliveryIdentifier: { type: "HS_PHONE_NUMBER" | "CHANNEL_SPECIFIC_OPAQUE_ID"; value: string };
   recipientDeliveryIdentifier?: { type: "HS_PHONE_NUMBER"; value: string };
   senderName?: string;
+  attachment?: HubSpotFileAttachment;
 }
 
 export interface PublishInboundMessageResult {
