@@ -37,6 +37,8 @@ h2 { font-size: clamp(2rem, 4vw, 3rem); }
 h3 { font-size: 1.34rem; }
 p { color: var(--muted); }
 .hero-copy > p:not(.eyebrow) { font-size: 1.13rem; max-width: 39ch; margin-block: 24px; }
+.install-prep { margin-block: 20px; max-width: 48ch; }
+.install-prep p { margin: 4px 0 0; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; }
 .text-link { font-weight: 700; text-underline-offset: 4px; }
 .preview { background: #fff; border: 1px solid var(--line); border-radius: 17px; overflow: hidden; box-shadow: 0 20px 42px #183c2110; min-width: 0; }

@@ -158,6 +158,11 @@ export function registerZapSpotSite(
         : '<a class="button" href="/onboarding/demo">Simular instalação</a>';
     return html(reply, "Instalação", `
       <h1>Instale o ZapSpot</h1><p>Conecte sua conta HubSpot e confira as etapas para começar a atender pelo WhatsApp.</p>${notice}
+      ${onboarding && !state ? `<div class="install-prep">
+        <strong>Quem precisa autorizar</strong>
+        <p><strong>HubSpot:</strong> um super admin ou alguém com permissão para instalar aplicativos.</p>
+        <p><strong>Meta:</strong> um administrador do portfólio empresarial, com acesso ao número para receber o código de verificação.</p>
+      </div>` : ""}
       <ol class="steps">
         <li><strong>HubSpot</strong><span>${state ? "Conta conectada." : "Escolha sua conta e autorize o aplicativo na HubSpot."}</span></li>
         ${state?.usesProvisioning ? `<li><strong>Configuração da conta</strong>
@@ -167,7 +172,7 @@ export function registerZapSpotSite(
             : state.filesGranted ? " A pasta de arquivos está pendente." : " Arquivos no Inbox dependem da autorização de arquivos."}</span>
         </li>` : ""}
         <li><strong>WhatsApp</strong><span>${state?.whatsapp ? "Número de WhatsApp conectado." :
-          state ? "O número de WhatsApp ainda precisa ser conectado à conta." : "Disponível após conectar a HubSpot."}</span></li>
+          state ? "O número de WhatsApp ainda precisa ser conectado à conta." : "Depois da autorização da HubSpot, conecte seu número e escolha o Inbox."}</span></li>
         ${state ? `<li><strong>Inbox da HubSpot</strong><span>${state.inbox ? "Canal WhatsApp conectado."
           : "Escolha um Inbox depois de conectar o WhatsApp."}</span></li>` : ""}
       </ol>

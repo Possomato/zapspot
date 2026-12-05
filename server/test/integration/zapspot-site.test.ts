@@ -14,7 +14,11 @@ describe("ZapSpot site onboarding", () => {
     const app = Fastify();
     registerZapSpotSite(app);
     try {
-      expect((await app.inject("/")).body).toContain("O WhatsApp da sua equipe");
+      const home = (await app.inject("/")).body;
+      expect(home).toContain("O WhatsApp da sua equipe");
+      expect(home).toMatch(/<a class="button" href="\/onboarding">Iniciar instalação<\/a>/);
+      expect(home).toContain("permissão para instalar aplicativos");
+      expect(home).toContain("administrador do portfólio empresarial");
       expect((await app.inject("/site/styles.css")).headers["content-type"]).toContain("text/css");
       expect((await app.inject("/checkout")).body).toContain("R$ 0,00");
       const checkout = await app.inject({
@@ -41,6 +45,10 @@ describe("ZapSpot site onboarding", () => {
       const path = "/onboarding/whatsapp";
       expect((await app.inject(path)).headers.location).toBe("/onboarding");
       expect((await app.inject({ method: "POST", url: path })).statusCode).toBe(401);
+      const beforeInstall = await app.inject("/onboarding");
+      expect(beforeInstall.body).toContain("Quem precisa autorizar");
+      expect(beforeInstall.body).toContain("permissão para instalar aplicativos");
+      expect(beforeInstall.body).toContain("administrador do portfólio empresarial");
       const start = await app.inject("/oauth/install");
       const state = start.cookies[0]!;
       const callback = await app.inject({ url: `/oauth/callback?code=valid&state=${new URL(start.headers.location!).searchParams.get("state")}`,

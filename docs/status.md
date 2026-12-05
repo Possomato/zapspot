@@ -531,6 +531,12 @@ até nova autorização do mesmo número.
   cobrança sandbox envia um portal sem assinatura para `/conta` antes do
   WhatsApp. O job de provisionamento nasce no callback, independente da
   cobrança. O proxy Next devolveu HTTP 200 para a página e o JavaScript.
+- **Entrada pelo site.** A página inicial destaca “Iniciar instalação” e
+  antecipa quem precisa autorizar a HubSpot e a Meta. A tela de instalação
+  reforça os requisitos antes do OAuth. O Chrome, no perfil Gabriel, confirmou
+  o caminho da página inicial do Next até a tela de autorização do Fastify.
+  Passaram 187 testes com Postgres descartável, typecheck do servidor e os
+  builds do servidor e do site. A mudança está na branch local.
 - **Chrome.** No perfil Gabriel, a demonstração com OAuth e SDK da Meta
   simulados completou a escolha do Inbox Comercial e exibiu
   “Canal WhatsApp conectado”. Nenhum portal real foi alterado.

@@ -9,7 +9,7 @@ export default function Home() {
         <nav aria-label="Navegação principal">
           <a href="#produto">Produto</a><a href="#instalacao">Instalação</a>
         </nav>
-        <a className="button small" href="/checkout">Ver assinatura</a>
+        <a className="text-link" href="/checkout">Ver assinatura</a>
       </header>
       <main>
         <section className="hero shell">
@@ -18,8 +18,12 @@ export default function Home() {
             <h1>O WhatsApp da sua equipe, dentro da <em>HubSpot.</em></h1>
             <p>Abra a conversa no registro, responda com texto ou mídia e acompanhe quem está esperando atendimento.</p>
             <p><strong>R$ 199,00 por mês</strong> · plano único</p>
+            <div className="install-prep">
+              <strong>Antes de começar</strong>
+              <p>Na HubSpot, conte com um super admin ou alguém com permissão para instalar aplicativos. Na Meta, tenha um administrador do portfólio empresarial e acesso ao número para receber o código de verificação.</p>
+            </div>
             <div className="actions">
-              <a className="button" href="/checkout">Ver assinatura</a>
+              <a className="button" href="/onboarding">Iniciar instalação</a>
               <a className="text-link" href="#produto">Ver como funciona</a>
             </div>
           </div>
@@ -34,7 +38,7 @@ export default function Home() {
           </div>
         </section>
         <section className="install shell" id="instalacao">
-          <div><h2>Conecte sua conta</h2><p>Comece com a HubSpot. Depois, confira a conexão do seu número de WhatsApp e o estado da instalação.</p></div>
+          <div><h2>Conecte sua conta</h2><p>Autorize a HubSpot, conecte seu número de WhatsApp e escolha o Inbox que receberá as mensagens.</p></div>
           <a href="/onboarding" className="button">Iniciar instalação</a>
         </section>
       </main>
