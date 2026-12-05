@@ -69,7 +69,15 @@ aceitou arquivo privado e texto vazio com anexo (a doc não dizia). Áudio
 recebido usa o mesmo caminho e não foi reenviado neste teste, a pedido do
 usuário. Mídias recebidas antes do deploy (00:24 e 28/11) e saídas do card de
 28/11 não foram republicadas. Vídeo não é suportado (só imagem, áudio e PDF).
-**Próximo passo:**
+
+**Limpeza pós-aceite, 2026-12-05 01:15 UTC.** O backup diário ativo no R2 apontava
+para a base `zapspot` (vazia), não para `zapspot_piloto`. Criado agendamento
+diário de `zapspot_piloto` (06:00 UTC, prefixo `piloto`, mantém 30) e executado
+um backup manual: 1 MB cifrado no R2 às 01:15. Em seguida foram apagados os
+dumps cifrados e as chaves de `/home/dev/zapspot-transfer` (pasta vazia; a
+montagem no Postgres continua configurada). Ainda existem as bases de ensaio
+`zapspot_integrado_ensaio`, `backup_ensaio_origem` e `backup_ensaio_destino`,
+sem conexões, e o agendamento inativo de `backup_ensaio_origem`. **Próximo passo:**
 limpeza do roteiro (transferência, base de ensaio, depois Vercel e Neon) e o
 alerta externo. [Roteiro do corte](superpowers/plans/2026-12-04-vps-cutover-runbook.md).
 
