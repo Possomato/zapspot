@@ -45,6 +45,8 @@ export default function Home() {
       <footer className="shell footer"><Wordmark /><div className="actions">
         <a className="text-link" href="/ajuda/suporte">Ajuda</a>
         <a className="text-link" href="/conta">Minha conta</a>
+        <a className="text-link" href="/privacidade">Privacidade</a>
+        <a className="text-link" href="/termos">Termos</a>
       </div></footer>
     </>
   );
