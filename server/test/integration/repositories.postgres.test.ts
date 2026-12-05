@@ -10,6 +10,7 @@ import { PostgresContactCardReplies } from "../../src/adapters/db/postgres-conta
 import { PostgresInboundMediaStore } from "../../src/adapters/db/postgres-inbound-media-store.js";
 import { PostgresCardMedia } from "../../src/adapters/db/postgres-card-media.js";
 import { HubSpotOutboundMirror } from "../../src/workers/hubspot-outbound-mirror.js";
+import { PostgresTenantSetup } from "../../src/adapters/db/postgres-tenant-setup.js";
 import type PgBoss from "pg-boss";
 
 /**
@@ -72,6 +73,36 @@ describe.skipIf(!databaseUrl)("Postgres repositories (real Postgres)", () => {
     await pool.query(`delete from tenants where id = $1`, [tenantId]);
     await pool.query(`delete from custom_channels where id = $1`, [customChannelId]);
     await pool.end();
+  });
+
+  it("persists setup progress and isolates the pilot media folder", async () => {
+    const setup = new PostgresTenantSetup(pool, "1");
+    const { rows: [tenant] } = await pool.query<{ hubspot_portal_id: string }>(
+      "select hubspot_portal_id from tenants where id = $1", [tenantId],
+    );
+    await pool.query(
+      `insert into hubspot_oauth_tokens (tenant_id, access_token_enc, refresh_token_enc, expires_at, scopes)
+       values ($1, 'fixture', 'fixture', now(), array['files.write'])`, [tenantId],
+    );
+    try {
+      expect(await setup.get(tenantId)).toEqual({ propertiesReady: false, folderId: null, filesAllowed: false });
+      expect(await setup.mirrorFolder(tenantId, tenant!.hubspot_portal_id, "123")).toBe("123");
+      expect(await setup.mirrorFolder(tenantId, "", "123")).toBeUndefined();
+
+      await pool.query("update hubspot_oauth_tokens set scopes = array['files.read', 'files.write'] where tenant_id = $1",
+        [tenantId]);
+      await setup.recordError(tenantId, "files provisioning failed");
+      await setup.markProperties(tenantId);
+      await setup.recordFolder(tenantId, "321");
+      await setup.clearError(tenantId);
+      expect(await setup.get(tenantId)).toEqual({ propertiesReady: true, folderId: "321", filesAllowed: true });
+      expect(await setup.mirrorFolder(tenantId, tenant!.hubspot_portal_id, "123")).toBe("321");
+      const { rows } = await pool.query("select last_error from tenant_setup where tenant_id = $1", [tenantId]);
+      expect(rows).toEqual([{ last_error: null }]);
+    } finally {
+      await pool.query("delete from tenant_setup where tenant_id = $1", [tenantId]);
+      await pool.query("delete from hubspot_oauth_tokens where tenant_id = $1", [tenantId]);
+    }
   });
 
   it("resolves channel routing by phone_number_id and by hubspot_channel_account_id", async () => {
@@ -171,7 +202,7 @@ describe.skipIf(!databaseUrl)("Postgres repositories (real Postgres)", () => {
     );
     const publish = vi.fn().mockResolvedValueOnce({ httpStatus: 429 }).mockResolvedValueOnce({ id: "hs-voice-message" });
     const upload = vi.fn(async () => "1234");
-    const mirror = new HubSpotOutboundMirror(pool, { publishOutboundText: publish }, undefined, upload);
+    const mirror = new HubSpotOutboundMirror(pool, { publishOutboundText: publish }, undefined, async () => upload);
     await expect(mirror.publishNext(tenantId)).rejects.toThrow("HTTP 429");
     await pool.query("update messages set hubspot_mirror_due_at = now() where id = $1", [message!.id]);
     await expect(mirror.publishNext(tenantId)).resolves.toBe(true);
@@ -199,7 +230,7 @@ describe.skipIf(!databaseUrl)("Postgres repositories (real Postgres)", () => {
     );
     const publish = vi.fn().mockResolvedValue({ id: "hs-pdf-message" });
     const upload = vi.fn(async () => "5678");
-    const mirror = new HubSpotOutboundMirror(pool, { publishOutboundText: publish }, undefined, upload);
+    const mirror = new HubSpotOutboundMirror(pool, { publishOutboundText: publish }, undefined, async () => upload);
     while (await mirror.publishNext(tenantId)) { /* drain earlier fixtures */ }
     expect(upload).toHaveBeenCalledWith({ tenantId, bytes, mimeType: "application/pdf", name: "proposta.pdf" });
     expect(publish).toHaveBeenCalledWith(expect.objectContaining({

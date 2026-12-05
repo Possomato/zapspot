@@ -1,6 +1,6 @@
 # ZapSpot — estado atual
 
-Última atualização: 2026-12-04. Escopo atual: WhatsApp Cloud API, Inbox web do ZapSpot e Inbox da HubSpot.
+Última atualização: 2026-12-05. Escopo atual: WhatsApp Cloud API, Inbox web do ZapSpot e Inbox da HubSpot.
 Instagram Direct e Facebook Messenger estão fora desta etapa.
 
 ## Onde paramos
@@ -515,15 +515,32 @@ O botão abriu a seleção de contas real da HubSpot para o app de teste.
 A troca de código e a tela pós-autorização foram verificadas com doubles.
 O modo local de demonstração está disponível via `npm run preview:site`.
 
-**Onboarding público (2026-12-04, só plano, nenhum código mudou).** O
-[plano de implementação](superpowers/plans/2026-12-05-public-onboarding.md)
-cobre: instalação aberta, provisionamento de propriedades e pasta por tenant,
-Embedded Signup da Meta, escolha de inbox, checklist do card e suspensão por
-revogação. Bloqueios externos: decidir o tier (a doc dos custom channels diz
-Enterprise), verificação do negócio e App Review da Meta, `config_id` do
-Facebook Login for Business, callback padrão do app Meta ainda no túnel antigo e
-AUP da HubSpot para a distribuição `marketplace`, que permite até 25 instalações
-sem listagem. **Próximo passo:** Tarefa 1 do plano.
+**Onboarding público (2026-12-05, Fase 1 implementada localmente).** No modo
+explícito `HUBSPOT_SITE_ALLOWED_PORTALS=*`, o OAuth solicita os escopos de
+provisionamento e enfileira o job `tenant-provision` na mesma transação dos
+tokens. O worker provisiona propriedades em Contatos, Empresas e Negócios e
+registra o progresso em `tenant_setup`. Com `files.read` e `files.write`, o
+worker localiza ou cria a pasta do portal. O upload continua privado. O modo
+com lista preserva os escopos e a instalação do piloto. O Inbox web fica
+vinculado ao portal configurado, inclusive com OAuth aberto.
+
+- **Local.** 176 testes com Postgres descartável e APIs simuladas. Migração
+  verificada em up/down/up, typecheck do servidor e dos scripts e build aprovados.
+  O teste com pg-boss local confirmou a deduplicação do job pendente, a política
+  de retentativa e o rollback conjunto da autorização e do job.
+- **Chamadas isoladas.** Consultada a documentação oficial da HubSpot sobre
+  propriedades e pastas. Nenhuma chamada autenticada nesta fase.
+- **Ponta a ponta.** Pendente em um segundo portal de teste. O manifesto ainda
+  usa distribuição privada e a fase está na branch `codex/public-onboarding`,
+  sem deploy. O escopo para criar propriedades e grupos em Leads fica pendente
+  de confirmação na documentação ou em homologação.
+- **Próximo passo.** Boni revisa a Fase 1. Em seguida, iniciar o adapter da
+  Tarefa 6 e confirmar a versão do Embedded Signup. Antes da abertura pública,
+  validar o tier HubSpot e concluir os pré-requisitos externos de HubSpot e Meta
+  listados na Fase 0.
+
+[Plano de implementação](superpowers/plans/2026-12-05-public-onboarding.md) ·
+[Arquitetura do OAuth](architecture.md#oauth)
 
 ### Hospedagem na Vercel
 

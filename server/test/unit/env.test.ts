@@ -37,6 +37,11 @@ describe("loadEnv", () => {
     expect(env.HUBSPOT_CLIENT_MODE).toBe("fake");
   });
 
+  it("accepts an explicit wildcard for site OAuth portals", () => {
+    expect(loadEnv({ ...VALID_ENV, HUBSPOT_SITE_ALLOWED_PORTALS: "*" }).HUBSPOT_SITE_ALLOWED_PORTALS).toBe("*");
+    expect(() => loadEnv({ ...VALID_ENV, HUBSPOT_SITE_ALLOWED_PORTALS: "*,123" })).toThrow(/HUBSPOT_SITE_ALLOWED_PORTALS/);
+  });
+
   it("coerces the feature flag string to a boolean", () => {
     const env = loadEnv({
       ...VALID_ENV,

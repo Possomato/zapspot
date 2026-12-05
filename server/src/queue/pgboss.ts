@@ -7,7 +7,8 @@ export async function createQueue(databaseUrl: string, producerOnly = false, onE
   if (onError) boss.on("error", onError);
   await boss.start();
   for (const topic of Object.values(QUEUE_TOPICS)) {
-    await boss.createQueue(topic);
+    await boss.createQueue(topic, topic === QUEUE_TOPICS.TENANT_PROVISION
+      ? { name: topic, policy: "stately", retryLimit: 5, retryBackoff: true } : undefined);
   }
   return boss;
 }

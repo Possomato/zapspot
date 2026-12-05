@@ -140,6 +140,41 @@ export class RealHubSpotClient implements HubSpotClient {
     return { hubspotContactId: created.id, isNew: true };
   }
 
+  async findOrCreateFolder(params: { tenantId: string; apiVersion: string; name: string }): Promise<string> {
+    const token = await this.options.tokenStore.getValidAccessToken(params.tenantId);
+    const base = `${this.baseUrl}/files/${params.apiVersion}/folders`;
+    const options = { headers: this.bearerHeaders(token), redirect: "error" as const,
+      signal: AbortSignal.timeout(10000) };
+    const search = new URL(`${base}/search`);
+    search.searchParams.set("name", params.name);
+    while (true) {
+      const result = await fetch(search, options);
+      if (!result.ok) {
+        await result.body?.cancel();
+        throw new Error(`HubSpot folder search HTTP ${result.status}`);
+      }
+      const page = await result.json() as {
+        results: { id: string; path?: string; archived: boolean }[];
+        paging?: { next?: { after: string } };
+      };
+      const existing = page.results.find(folder =>
+        folder.path === `/${params.name}` && !folder.archived && /^\d+$/.test(folder.id));
+      if (existing) return existing.id;
+      const after = page.paging?.next?.after;
+      if (!after) break;
+      if (search.searchParams.get("after") === after) throw new Error("Invalid HubSpot folder pagination");
+      search.searchParams.set("after", after);
+    }
+    const result = await fetch(base, { ...options, method: "POST", body: JSON.stringify({ name: params.name }) });
+    if (!result.ok) {
+      await result.body?.cancel();
+      throw new Error(`HubSpot folder creation HTTP ${result.status}`);
+    }
+    const payload = await result.json() as { id?: unknown };
+    if (typeof payload.id !== "string" || !/^\d+$/.test(payload.id)) throw new Error("Missing HubSpot folder ID");
+    return payload.id;
+  }
+
   async uploadPrivateFile(params: {
     tenantId: string; apiVersion: string; folderId: string; name: string; mimeType: string; bytes: Buffer;
   }): Promise<string> {

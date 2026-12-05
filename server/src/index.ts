@@ -7,7 +7,9 @@ import { buildSiteOnboarding } from "./adapters/hubspot/site-onboarding.js";
 import { WorkflowSendTemplate } from "./workers/workflow-send-template.js";
 import type { WorkflowSendExecution } from "./routes/workflow-send-template.js";
 import { WhatsAppWorkflowTemplates } from "./adapters/meta/whatsapp-workflow-templates.js";
-import { syncZapspotContactProperties } from "./adapters/hubspot/zapspot-contact-properties.js";
+import { provisionZapspotProperties, syncZapspotContactProperties } from "./adapters/hubspot/zapspot-contact-properties.js";
+import { createTenantProvisioner } from "./application/provision-tenant.js";
+import { PostgresTenantSetup } from "./adapters/db/postgres-tenant-setup.js";
 import { loadEnv } from "./config/env.js";
 import { createLogger } from "./logger.js";
 import { createPool } from "./db/client.js";
@@ -147,7 +149,13 @@ async function main(): Promise<void> {
     synced: () => runtimeHealth.synced(),
   };
   const tokens = buildHubSpotTokenStore(env, pool);
-  const siteOnboarding = buildSiteOnboarding(env, pool);
+  const boss = await createQueue(env.DATABASE_URL, httpOnly, () => logger.error("ZapSpot queue error"));
+  const siteOnboarding = buildSiteOnboarding(env, pool, async (tenantId, db) => {
+    await boss.send(QUEUE_TOPICS.TENANT_PROVISION, { tenantId }, {
+      singletonKey: tenantId,
+      db: { executeSql: (sql, values) => db.query(sql, values) },
+    });
+  });
   const origin = new URL(env.PUBLIC_BASE_URL).origin;
   const billing = env.ZAPSPOT_BILLING_MODE === "stripe_test"
     ? new PostgresSiteBilling(pool, env.HUBSPOT_APP_ID!, new StripeBilling({
@@ -158,8 +166,16 @@ async function main(): Promise<void> {
     throw new Error("Stripe test billing requires pilot OAuth on the same origin");
   }
   const billingAllowed = billing?.allowed.bind(billing);
-  const boss = await createQueue(env.DATABASE_URL, httpOnly, () => logger.error("ZapSpot queue error"));
   const hubSpotClient = buildHubSpotClient(env, tokens);
+  const tenantSetup = new PostgresTenantSetup(pool, env.HUBSPOT_APP_ID);
+  const pilotFolderPortal = env.ZAPSPOT_INBOX_AUDIO_MIRROR_PORTAL || env.ZAPSPOT_INBOX_PORTAL ||
+    (/^[1-9]\d*$/.test(env.HUBSPOT_SITE_ALLOWED_PORTALS) ? env.HUBSPOT_SITE_ALLOWED_PORTALS : "");
+  const uploadForTenant = hubSpotClient instanceof RealHubSpotClient ? async (tenantId: string) => {
+    const folderId = await tenantSetup.mirrorFolder(tenantId, pilotFolderPortal, env.ZAPSPOT_INBOX_AUDIO_MIRROR_FOLDER_ID);
+    if (!folderId) return undefined;
+    return (input: { tenantId: string; name: string; mimeType: string; bytes: Buffer }) =>
+      hubSpotClient.uploadPrivateFile({ ...input, apiVersion: env.HUBSPOT_FILES_API_VERSION, folderId });
+  } : undefined;
   const [reopenPortalId, reopenContactId] = env.HUBSPOT_REOPEN_THREAD_CONTACT.split(":");
   const reopenThread = hubSpotClient instanceof RealHubSpotClient && env.HUBSPOT_CONVERSATIONS_API_VERSION &&
     reopenPortalId && reopenContactId ? async (target: HubSpotThreadTarget) => {
@@ -179,10 +195,7 @@ async function main(): Promise<void> {
       }
     } : undefined;
   const outboundMirror = hubSpotClient instanceof RealHubSpotClient
-    ? new HubSpotOutboundMirror(pool, hubSpotClient, reopenThread,
-      env.ZAPSPOT_INBOX_AUDIO_MIRROR_FOLDER_ID ? (input) => hubSpotClient.uploadPrivateFile({
-        ...input, apiVersion: env.HUBSPOT_FILES_API_VERSION, folderId: env.ZAPSPOT_INBOX_AUDIO_MIRROR_FOLDER_ID,
-      }) : undefined) : undefined;
+    ? new HubSpotOutboundMirror(pool, hubSpotClient, reopenThread, uploadForTenant) : undefined;
   const media = env.WHATSAPP_MEDIA_ENABLED === "true" && env.META_CLIENT_MODE === "real"
     ? new PostgresCardMedia(pool, boss, (encryptedToken) => new RealMetaClient({
       apiVersion: env.META_GRAPH_API_VERSION,
@@ -339,11 +352,7 @@ async function main(): Promise<void> {
         });
         return client.downloadMedia(phoneNumberId, mediaId, maxBytes);
       },
-      hubSpotClient instanceof RealHubSpotClient && env.ZAPSPOT_INBOX_AUDIO_MIRROR_FOLDER_ID
-        ? (input) => hubSpotClient.uploadPrivateFile({
-          ...input, apiVersion: env.HUBSPOT_FILES_API_VERSION, folderId: env.ZAPSPOT_INBOX_AUDIO_MIRROR_FOLDER_ID,
-        })
-        : undefined)
+      uploadForTenant)
     : undefined;
 
   // batchSize: 1 — see docs/architecture.md, "Fase 2 — correções", item 4: our idempotent
@@ -370,6 +379,23 @@ async function main(): Promise<void> {
       } : undefined,
     }),
   );
+  if (siteOnboarding && hubSpotClient instanceof RealHubSpotClient) {
+    const provision = createTenantProvisioner({
+      store: tenantSetup,
+      provisionProperties: async (tenantId) => {
+        const token = await tokens.getValidAccessToken(tenantId);
+        for (const object of ["contacts", "companies", "deals"] as const) {
+          await provisionZapspotProperties(token, env.HUBSPOT_CRM_API_VERSION, object);
+        }
+      },
+      findOrCreateFolder: async (tenantId) =>
+        await tenantSetup.mirrorFolder(tenantId, pilotFolderPortal, env.ZAPSPOT_INBOX_AUDIO_MIRROR_FOLDER_ID) ??
+        hubSpotClient.findOrCreateFolder({ tenantId, apiVersion: env.HUBSPOT_FILES_API_VERSION, name: "ZapSpot" }),
+    });
+    await boss.work<{ tenantId: string }>(QUEUE_TOPICS.TENANT_PROVISION, { batchSize: 1 }, async jobs => {
+      for (const job of jobs) await provision(job.data.tenantId);
+    });
+  }
   if (workflow) await boss.work<WorkflowSendExecution>(QUEUE_TOPICS.WORKFLOW_TEMPLATE_SEND, { batchSize: 1 }, async jobs => {
     for (const job of jobs) await workflow.run(job.data);
   });

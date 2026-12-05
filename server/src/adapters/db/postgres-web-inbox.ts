@@ -14,7 +14,9 @@ export function buildWebInbox(
 ): WebInboxDeps | undefined {
   const portalId = env.ZAPSPOT_INBOX_PORTAL;
   if (!portalId) return undefined;
-  if (!card || !env.HUBSPOT_SITE_ALLOWED_PORTALS.split(",").includes(portalId) ||
+  const portalAllowed = env.HUBSPOT_SITE_ALLOWED_PORTALS === "*" ||
+    env.HUBSPOT_SITE_ALLOWED_PORTALS.split(",").includes(portalId);
+  if (!card || !portalAllowed ||
       !env.ZAPSPOT_INBOX_USERS || !card.stageUpload || !card.sendTemplate) {
     throw new Error("Web Inbox requires an allowed pilot portal, Inbox users and the card media and template services");
   }

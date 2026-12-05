@@ -85,6 +85,28 @@ describe("RealHubSpotClient (against a local fake HubSpot API server)", () => {
     });
   });
 
+  it("creates a root folder and reuses it on a later run", async () => {
+    let created = 0;
+    const root = `/files/${CUSTOM_CHANNELS_API_VERSION}/folders`;
+    server.get(`${root}/search`, async (request) => {
+      expect(request.headers.authorization).toBe(`Bearer ${ACCESS_TOKEN}`);
+      expect(request.query).toMatchObject({ name: "ZapSpot" });
+      const nested = { id: "11", path: "/Other/ZapSpot", archived: false };
+      return { results: created ? [nested, { id: "22", path: "/ZapSpot", archived: false }] : [nested] };
+    });
+    server.post(root, async (request, reply) => {
+      expect(request.headers.authorization).toBe(`Bearer ${ACCESS_TOKEN}`);
+      expect(request.body).toEqual({ name: "ZapSpot" });
+      created++;
+      return reply.code(201).send({ id: "22" });
+    });
+    const client = await startAndBuildClient();
+    const input = { tenantId: "tenant", apiVersion: CUSTOM_CHANNELS_API_VERSION, name: "ZapSpot" };
+    await expect(client.findOrCreateFolder(input)).resolves.toBe("22");
+    await expect(client.findOrCreateFolder(input)).resolves.toBe("22");
+    expect(created).toBe(1);
+  });
+
   it("uploads a recording privately and publishes it as a voice attachment", async () => {
     server.addContentTypeParser(/^multipart\/form-data/, { parseAs: "string" },
       (_request, body, done) => done(null, body));

@@ -1,17 +1,19 @@
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { encrypt } from "../../crypto/aes-gcm.js";
 import type { Env } from "../../config/env.js";
 import type { SiteOnboarding } from "../../routes/zapspot-site.js";
 import { HubSpotOAuthClient } from "./hubspot-oauth-client.js";
 
 // Keep in sync with config.auth.requiredScopes in the HubSpot app manifest.
-const scopes = [
+const pilotScopes = [
   "oauth", "conversations.custom_channels.read", "conversations.custom_channels.write", "conversations.read",
   "crm.objects.owners.read", "crm.objects.contacts.read", "crm.objects.contacts.write",
   "crm.objects.leads.read", "crm.objects.deals.read", "crm.objects.companies.read",
 ];
 
-export function buildSiteOnboarding(env: Env, pool: Pool): SiteOnboarding | undefined {
+export function buildSiteOnboarding(
+  env: Env, pool: Pool, enqueueProvision?: (tenantId: string, db: PoolClient) => Promise<void>,
+): SiteOnboarding | undefined {
   if (env.HUBSPOT_SITE_ONBOARDING_ENABLED !== "true" || env.HUBSPOT_CLIENT_MODE !== "real") return;
   const { HUBSPOT_APP_ID: appId, HUBSPOT_OAUTH_REDIRECT_URI: redirectUri, HUBSPOT_CLIENT_SECRET: signingSecret } = env;
   const redirect = new URL(redirectUri);
@@ -22,17 +24,23 @@ export function buildSiteOnboarding(env: Env, pool: Pool): SiteOnboarding | unde
     throw new Error("ZapSpot onboarding requires a valid HubSpot app and OAuth callback");
   }
   const allowedPortals = new Set(env.HUBSPOT_SITE_ALLOWED_PORTALS.split(",").filter(Boolean));
-  // Current app distribution is private. A real pilot must be explicitly restricted.
-  if (!allowedPortals.size) throw new Error("Configure an allowed test portal for the ZapSpot onboarding");
+  const openInstall = env.HUBSPOT_SITE_ALLOWED_PORTALS === "*";
+  const portalAllowed = (portalId: string) => openInstall || allowedPortals.has(portalId);
+  if (openInstall && !enqueueProvision) throw new Error("Open onboarding requires a provisioning queue");
+  if (!openInstall && !allowedPortals.size) throw new Error("Configure an allowed test portal for the ZapSpot onboarding");
+  const scopes = openInstall ? [...pilotScopes, "crm.schemas.contacts.write", "crm.schemas.companies.write",
+    "crm.schemas.deals.write", "automation", "conversations.write"] : pilotScopes;
+  const optionalScopes = openInstall ? ["files.write", "files.read"]
+    : env.ZAPSPOT_INBOX_AUDIO_MIRROR_FOLDER_ID ? ["files.write"] : undefined;
   const client = new HubSpotOAuthClient({ clientId: env.HUBSPOT_CLIENT_ID, clientSecret: signingSecret, redirectUri });
 
   return {
     clientId: env.HUBSPOT_CLIENT_ID, redirectUri, signingSecret, scopes,
-    optionalScopes: env.ZAPSPOT_INBOX_AUDIO_MIRROR_FOLDER_ID ? ["files.write"] : undefined,
+    optionalScopes,
     async install(code) {
       const tokens = await client.exchangeCodeForTokens(code);
       const grantedScopes = tokens.scopes ?? [];
-      if (!tokens.portalId || !allowedPortals.has(tokens.portalId) ||
+      if (!tokens.portalId || !portalAllowed(tokens.portalId) ||
           !tokens.accessToken || !tokens.refreshToken || !Number.isFinite(tokens.expiresInSeconds) ||
           tokens.expiresInSeconds <= 0 || !scopes.every(scope => grantedScopes.includes(scope))) {
         throw new Error("ZapSpot received an unexpected installation grant");
@@ -60,6 +68,8 @@ export function buildSiteOnboarding(env: Env, pool: Pool): SiteOnboarding | unde
             encrypt(tokens.refreshToken, env.ENCRYPTION_KEY), expiresAt, grantedScopes],
         );
         if (installed.rowCount !== 1) throw new Error("The new authorization would remove existing permissions");
+        // Enqueue on the same connection so the OAuth grant and job commit together.
+        if (openInstall) await enqueueProvision?.(tenantId, db);
         await db.query("commit");
         return tokens.portalId;
       } catch (error) {
@@ -70,7 +80,7 @@ export function buildSiteOnboarding(env: Env, pool: Pool): SiteOnboarding | unde
       }
     },
     async status(portalId) {
-      if (!allowedPortals.has(portalId)) return null;
+      if (!portalAllowed(portalId)) return null;
       const result = await pool.query<{ whatsapp: boolean }>(
         `select exists (
            select 1 from channel_accounts ca

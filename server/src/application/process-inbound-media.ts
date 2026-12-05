@@ -46,7 +46,9 @@ export function createInboundMediaProcessor(
   store: InboundMediaStore,
   download: (tenantId: string, phoneNumberId: string, mediaId: string, maxBytes: number) => Promise<Buffer>,
   /** Private upload to the HubSpot Files API; without it the media stays in ZapSpot only. */
-  uploadFile?: (input: { tenantId: string; name: string; mimeType: string; bytes: Buffer }) => Promise<string>,
+  uploadForTenant?: (tenantId: string) => Promise<
+    ((input: { tenantId: string; name: string; mimeType: string; bytes: Buffer }) => Promise<string>) | undefined
+  >,
 ) {
   return async (phoneNumberId: string, media: InboundMedia): Promise<void> => {
     const route = await deps.channelRouting.findByPhoneNumberId(phoneNumberId);
@@ -73,6 +75,7 @@ export function createInboundMediaProcessor(
       await store.save({ ...media, tenantId: route.tenantId, channelAccountId: route.channelAccountId,
         contactId: contact.id, bytes });
     }
+    const uploadFile = await uploadForTenant?.(route.tenantId);
     if (!uploadFile) return;
     const pending = await store.pendingInbox(route.tenantId, media.id);
     if (!pending) return;

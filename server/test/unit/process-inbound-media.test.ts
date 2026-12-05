@@ -45,7 +45,7 @@ function setup(upload?: ReturnType<typeof vi.fn>) {
   };
   const store = new MemoryMediaStore();
   const download = vi.fn(async () => PDF);
-  const process = createInboundMediaProcessor(deps, store, download, upload);
+  const process = createInboundMediaProcessor(deps, store, download, async () => upload);
   const media = {
     id: "wamid.pdf", from: "16505551234", type: "document" as const, mediaId: "media-1",
     mimeType: "application/pdf", filename: "proposta.pdf", receivedAt: new Date(),

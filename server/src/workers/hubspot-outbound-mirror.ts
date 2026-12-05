@@ -19,10 +19,11 @@ export class HubSpotOutboundMirror {
     private readonly pool: Pool,
     private readonly client: Pick<RealHubSpotClient, "publishOutboundText">,
     private readonly reopenThread?: (target: HubSpotThreadTarget) => Promise<void>,
-    private readonly uploadFile?: UploadMirrorFile,
+    private readonly uploadForTenant?: (tenantId: string) => Promise<UploadMirrorFile | undefined>,
   ) {}
 
   async publishNext(tenantId: string, contactId?: string): Promise<boolean> {
+    const uploadFile = contactId ? undefined : await this.uploadForTenant?.(tenantId);
     // A committed lease both reserves the work and protects an echo arriving before the POST returns.
     const { rows } = await this.pool.query<Mirror>(
       `with pending as (
@@ -57,7 +58,7 @@ export class HubSpotOutboundMirror {
        )
        update messages m
        set hubspot_mirror_uncertain = true, hubspot_mirror_due_at = now() + interval '2 minutes'
-       from pending p where m.id = p.id returning p.*`, [tenantId, contactId ?? null, Boolean(this.uploadFile && !contactId)],
+       from pending p where m.id = p.id returning p.*`, [tenantId, contactId ?? null, Boolean(uploadFile)],
     );
     const message = rows[0];
     if (!message) return false;
@@ -72,7 +73,7 @@ export class HubSpotOutboundMirror {
       });
     }
     let fileId = message.hubspot_file_id ?? undefined;
-    if (message.attachment_id && !fileId && this.uploadFile) {
+    if (message.attachment_id && !fileId && uploadFile) {
       try {
         const { rows: [file] } = await this.pool.query<{ private_bytes: Buffer }>(
           "select private_bytes from message_attachments where id = $1 and message_id = $2",
@@ -80,7 +81,7 @@ export class HubSpotOutboundMirror {
         );
         if (!file) throw new Error("Attachment unavailable");
         const mimeType = message.mime_type ?? "application/octet-stream";
-        fileId = await this.uploadFile({
+        fileId = await uploadFile({
           tenantId, name: hubSpotFileName(message.id, mimeType, message.filename), mimeType, bytes: file.private_bytes,
         });
         await this.pool.query("update message_attachments set hubspot_file_id = $2 where id = $1",

@@ -923,6 +923,23 @@ ativo existe no Postgres. O piloto usa a distribuição privada da HubSpot.
 Para clientes externos, a distribuição e o Meta Embedded Signup
 precisam ser configurados no ambiente de lançamento.
 
+Na Fase 1 do onboarding público, `HUBSPOT_SITE_ALLOWED_PORTALS=*` ativa
+os escopos do fluxo aberto. O callback persiste o grant e o job
+`tenant-provision` na mesma transação Postgres. O worker usa o token do
+tenant e registra em `tenant_setup` a conclusão das propriedades e o ID da
+pasta. As propriedades automáticas cobrem Contatos, Empresas e Negócios.
+Os endpoints de criação de propriedade e grupo não listam um escopo de
+escrita para Leads. [Criar propriedade](https://developers.hubspot.com/docs/api-reference/latest/crm/properties/create-property) ·
+[Criar grupo](https://developers.hubspot.com/docs/api-reference/latest/crm/properties/property-groups/create-property)
+
+A busca da pasta exige consentimento para `files.read`, além de `files.write`
+para criação e upload. O upload usa `access: PRIVATE`. A pasta configurada
+para o piloto só vale para o portal dono. Defina
+`ZAPSPOT_INBOX_AUDIO_MIRROR_PORTAL` quando ele não for o portal do Inbox web
+nem o único portal na lista do OAuth.
+[Files API](https://developers.hubspot.com/docs/api-reference/latest/files/guide) ·
+[Busca de pastas](https://developers.hubspot.com/docs/api-reference/latest/files/folders/search-folders)
+
 
 ### Envio para a Meta (chamadas que nós fazemos)
 - `POST https://graph.facebook.com/{META_GRAPH_API_VERSION}/{phone_number_id}/messages` —

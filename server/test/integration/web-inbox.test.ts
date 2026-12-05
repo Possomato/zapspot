@@ -1,5 +1,8 @@
 import { createHash } from "node:crypto";
 import Fastify from "fastify";
+import type { Pool } from "pg";
+import { buildWebInbox } from "../../src/adapters/db/postgres-web-inbox.js";
+import type { Env } from "../../src/config/env.js";
 import { expect, test, vi } from "vitest";
 import { registerWebInbox } from "../../src/routes/web-inbox.js";
 import type { ContactWhatsAppCardDeps } from "../../src/routes/contact-whatsapp-card.js";
@@ -44,4 +47,19 @@ test("the inbox requires a pilot session and checks ownership before sending tex
   } finally {
     await app.close();
   }
+});
+
+test("open OAuth keeps the web inbox bound to its explicitly configured portal", () => {
+  const env = {
+    ZAPSPOT_INBOX_PORTAL: "100", HUBSPOT_SITE_ALLOWED_PORTALS: "*",
+    ZAPSPOT_INBOX_USERS: `21:${"a".repeat(64)}`,
+  } as Env;
+  const card = {
+    ...({} as ContactWhatsAppCardDeps),
+    stageUpload: vi.fn(),
+    sendTemplate: vi.fn(),
+  };
+  const inbox = buildWebInbox(env, {} as Pool, { getValidAccessToken: vi.fn() }, card);
+  expect(inbox?.portalId).toBe("100");
+  expect(inbox?.hashes.has("21")).toBe(true);
 });
