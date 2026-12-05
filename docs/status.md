@@ -600,9 +600,33 @@ até nova autorização do mesmo número.
   workflows republicados. Observação: com lista de portais (sem `*`), a URL de
   instalação pede só os escopos do piloto, sem `crm.schemas.*.write` e
   `automation`; o provisionamento completo só é exercitado com `*`.
-- **Próximo passo.** Decidir com o Boni a mudança do app para a conta de
-  desenvolvedor `52159124` (o secret novo vai no Dokploy pelo Boni) e então
-  rodar a Tarefa 15 no portal `52417637`.
+- **App novo na conta de desenvolvedor, 2026-12-05.** O CLI `hs` ganhou a conta
+  `zapspot-dev` (`52159124`); o padrão global continua `espanha-facil` e o
+  arquivo `.hsaccount` (fora do git) fixa `52159124` só neste repositório.
+  `hs project upload --account 52159124` criou o projeto `zapspot` e o app
+  **`65318019`** (client ID `a998b1ed-bacb-4652-86fe-7815527d89d7`), build #2
+  implantado com card, card de Lead e as duas ações de workflow. O build #1
+  falhou: app novo não aceita o escopo legado `automation`. Pela doc de
+  escopos granulares, ele vira `workflows.all.read/write/delete/publish/trigger`;
+  esses cinco entraram nos escopos condicionais do manifesto, da instalação
+  aberta e do `oauth-login.ts --workflow-actions`. **A confirmar:** a doc de
+  ações de workflow 2026-03 ainda cita `automation` para
+  `/automation/actions/callbacks/.../complete`; conferir o envio de modelo por
+  workflow no app novo. Contas de teste do desenvolvedor (`52159134` e
+  `52417637`) instalam sem allowlist. O app antigo `56758508` segue atendendo o
+  piloto; nada mudou na VPS. Local: 188 testes, typecheck e `hs project
+  validate`. A chave de desenvolvedor do `.env` é do portal `52159134` e a API
+  recusa usá-la com o app novo.
+- **Roteiro da troca do piloto para o app `65318019`.** (1) Boni: pôr no `.env`
+  local a chave de desenvolvedor da `52159124` e o client secret novo. (2)
+  Registrar o canal customizado do app novo com `webhookUrl` da VPS. (3) No
+  Postgres: apontar o tenant do `52159134` e o canal global para o app e o canal
+  novos. (4) Dokploy: `HUBSPOT_APP_ID`, `HUBSPOT_CLIENT_ID` e (Boni)
+  `HUBSPOT_CLIENT_SECRET`; deploy. (5) Reinstalar no `52159134` com escopos de
+  workflow, conectar a conta de canal ao Inbox Comercial, pôr o card novo no
+  layout, trocar as ações nos workflows `1938653853` e `1943373179`, refazer a
+  regressão e só então desinstalar o app antigo. Entre (3) e (5) o piloto fica
+  fora do ar. Depois, a Tarefa 15 no portal `52417637`.
 
 [Plano de implementação](superpowers/plans/2026-12-05-public-onboarding.md) ·
 [Arquitetura do OAuth](architecture.md#oauth) ·

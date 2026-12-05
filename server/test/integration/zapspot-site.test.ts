@@ -198,7 +198,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("ZapSpot site OAuth with Postgre
       if (allowedPortals === "*") {
         expect(destination.searchParams.get("scope")!.split(" ")).toEqual(expect.arrayContaining([
           "crm.schemas.contacts.write", "crm.schemas.companies.write", "crm.schemas.deals.write",
-          "automation", "conversations.write",
+          "workflows.all.write", "workflows.all.trigger", "conversations.write",
         ]));
         expect(destination.searchParams.get("optional_scope")).toBe("files.write files.read");
       }

@@ -39,7 +39,7 @@ function loadRequiredScopes(): string[] {
   const { requiredScopes, conditionallyRequiredScopes = [] } = meta.config.auth;
   const selectedScopes = conditionallyRequiredScopes.filter(scope =>
     (scope === "crm.schemas.contacts.write" && process.argv.includes("--contact-properties")) ||
-    (scope === "automation" && process.argv.includes("--workflow-actions")) ||
+    (scope.startsWith("workflows.all.") && process.argv.includes("--workflow-actions")) ||
     (scope === "conversations.write" && process.argv.includes("--reopen-thread")));
   return [...requiredScopes, ...selectedScopes];
 }

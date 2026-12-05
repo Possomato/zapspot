@@ -20,3 +20,4 @@ graphify-out/
 
 # Local operator secrets
 .zapspot-*-key.txt
+.hsaccount

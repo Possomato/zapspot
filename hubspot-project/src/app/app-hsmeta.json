@@ -27,7 +27,9 @@
         "crm.objects.companies.read"
       ],
       "optionalScopes": ["files.write", "files.read"],
-      "conditionallyRequiredScopes": ["crm.schemas.contacts.write", "crm.schemas.companies.write", "crm.schemas.deals.write", "automation", "conversations.write"]
+      "conditionallyRequiredScopes": ["crm.schemas.contacts.write", "crm.schemas.companies.write", "crm.schemas.deals.write",
+        "workflows.all.read", "workflows.all.write", "workflows.all.delete", "workflows.all.publish", "workflows.all.trigger",
+        "conversations.write"]
     },
     "permittedUrls": {
       "fetch": [

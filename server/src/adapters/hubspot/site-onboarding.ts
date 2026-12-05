@@ -28,8 +28,11 @@ export function buildSiteOnboarding(
   const portalAllowed = (portalId: string) => openInstall || allowedPortals.has(portalId);
   if (openInstall && !enqueueProvision) throw new Error("Open onboarding requires a provisioning queue");
   if (!openInstall && !allowedPortals.size) throw new Error("Configure an allowed test portal for the ZapSpot onboarding");
+  // Granular replacement for the legacy `automation` scope (custom workflow actions and callbacks).
+  const workflowScopes = ["workflows.all.read", "workflows.all.write", "workflows.all.delete",
+    "workflows.all.publish", "workflows.all.trigger"];
   const scopes = openInstall ? [...pilotScopes, "crm.schemas.contacts.write", "crm.schemas.companies.write",
-    "crm.schemas.deals.write", "automation", "conversations.write"] : pilotScopes;
+    "crm.schemas.deals.write", ...workflowScopes, "conversations.write"] : pilotScopes;
   const optionalScopes = openInstall ? ["files.write", "files.read"]
     : env.ZAPSPOT_INBOX_AUDIO_MIRROR_FOLDER_ID ? ["files.write"] : undefined;
   const client = new HubSpotOAuthClient({
