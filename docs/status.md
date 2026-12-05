@@ -34,10 +34,20 @@ duplicados. Às 00:10:15 uma resposta pelo Inbox Comercial chegou ao callback
 do canal `3718607` na VPS (evento HubSpot processado), saiu às 00:10:17 com
 wamid e recebeu da Meta `sent` e `delivered` com assinatura válida. Nove jobs
 concluídos desde o corte; sem duplicata de wamid, ID da HubSpot ou chave de
-idempotência. **Aceitos na VPS:** entrada, resposta pelo Inbox Comercial, texto
-e modelo pelo card. **Próximo passo:** os dois workflows, catálogo e anexos em
-testes separados; depois a limpeza do roteiro (transferência, base de ensaio,
-Vercel e Neon só após o aceite completo) e o alerta externo. [Roteiro do corte](superpowers/plans/2026-12-04-vps-cutover-runbook.md).
+idempotência. **Workflows, catálogo e anexos, 2026-12-05 00:16–00:21 UTC,
+executados pelo Claude no Chrome:** a ação de texto livre (workflow
+`1938653853`, reinscrição ligada para repetir o teste) saiu às 00:16:49; um
+workflow novo de teste, "ZapSpot teste - enviar modelo" (`1943373179`, gatilho
+manual, ligado), carregou o catálogo de modelos da VPS e enviou
+`zapspot_atualizacao_chamado_suporte` às 00:19:27. A HubSpot registrou "Ação
+bem-sucedida" nos dois. Pelo card saíram imagem PNG, PDF e áudio Opus sintéticos
+(00:20–00:21), cada um com anexo. As cinco saídas receberam `sent` e `delivered`
+com assinatura válida, processados; 15 jobs concluídos, sem falha; 40 wamids
+sem duplicata. **Aceitos na VPS:** entrada, resposta pelo Inbox Comercial,
+texto, modelo e anexos pelo card, as duas ações de workflow e o catálogo.
+Falta mídia de entrada (precisa do celular do usuário). **Próximo passo:**
+limpeza do roteiro (transferência, base de ensaio, depois Vercel e Neon) e o
+alerta externo. [Roteiro do corte](superpowers/plans/2026-12-04-vps-cutover-runbook.md).
 
 **Local.** Passaram 161 testes com Postgres isolado, build, typechecks e
 verificações sintéticas de atualização do card e do Inbox. O preflight
