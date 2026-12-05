@@ -554,12 +554,31 @@ até nova autorização do mesmo número.
 - **Ponta a ponta.** Pendente com segundo portal HubSpot de teste e um número
   Meta de teste separado. O manifesto segue `private`. Para abrir a distribuição,
   confirmar o tier HubSpot, o AUP, as páginas reais de suporte, as permissões
-  Meta e o callback padrão. A criação automática de propriedades para Leads
+  Meta. A criação automática de propriedades para Leads
   continua pendente de confirmação do escopo. Card segue com inserção manual
   no layout. A execução de workflows segue limitada à configuração do piloto.
-- **Próximo passo.** Rodar o roteiro de homologação em um segundo portal
-  permitido, via Chrome no perfil Gabriel. Só depois avaliar a distribuição
-  do Marketplace e ativar o curinga fora de teste.
+- **Fase 0 feita pelo Claude no Chrome, 2026-12-05.** App Meta ZapSpot
+  (`1585311196219909`), Login do Facebook para Empresas: "Entrar com o SDK do
+  JavaScript" ligado, domínio `https://zapspot.pingodeluz.com/` permitido,
+  URI `https://zapspot.pingodeluz.com/onboarding/whatsapp` válida (HTTPS e modo
+  estrito já ligados); conferido após recarregar. Configuração criada do modelo
+  "cadastro incorporado com token de expiração em 60 dias": `config_id`
+  `1462575196943547`. **O token do cliente expira em 60 dias**: o 401 já
+  suspende a conexão, mas falta renovação ou aviso antes do vencimento.
+  Callback padrão do app (objeto `whatsapp_business_account`) trocado do túnel
+  antigo para `https://zapspot.pingodeluz.com/webhooks/meta` via
+  `POST /{app-id}/subscriptions` com token de app; a Meta validou o verify
+  token na VPS e a leitura confirmou os mesmos 10 campos. Segundo portal de
+  teste criado na conta de desenvolvedor `52159124`: "zapspot onboarding
+  teste", **`52417637`**, Enterprise de avaliação até 2027-03-05.
+  `META_APP_ID` e `META_EMBEDDED_SIGNUP_CONFIG_ID` estão no `.env` local.
+  Continuam com o Boni: verificação do negócio e App Review da Meta, AUP e
+  decisão de tier da HubSpot.
+- **Próximo passo.** Publicar a imagem nova na VPS (migrações `tenant_setup`
+  e `meta_registration_pending`), pôr no Environment do Dokploy `META_APP_ID`,
+  `META_EMBEDDED_SIGNUP_CONFIG_ID` e `52417637` em `HUBSPOT_SITE_ALLOWED_PORTALS`,
+  e rodar a Tarefa 15 no portal `52417637` via Chrome. Só depois avaliar a
+  distribuição do Marketplace e ativar o curinga fora de teste.
 
 [Plano de implementação](superpowers/plans/2026-12-05-public-onboarding.md) ·
 [Arquitetura do OAuth](architecture.md#oauth) ·
