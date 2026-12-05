@@ -661,7 +661,10 @@ até nova autorização do mesmo número.
   e documentação do Boni (CNPJ, termos, vídeos do App Review). Achado à parte:
   "Continuar como…" numa autorização anterior devolvia só o `code`, sem o
   evento `FINISH`, e a página esperava 15 min; o commit `a953377` encerra a
-  espera em 10 s e orienta "Editar configurações" (ainda não implantado na VPS).
+  espera em 10 s e orienta "Editar configurações"; implantado na VPS com a
+  imagem do server
+  `sha256:ce5d9c2ab9da75e5bcfc80fb7a4206901c8e9d56789cde4a4891443e2c21a559`
+  (web inalterada); API e worker saudáveis, `/ready` 200 e o script novo servido.
   Sem depender da Meta, também passaram no portal novo: card do app no layout
   de Contato (carrega e aplica a autorização por contato; com contato sem
   proprietário mostra "Histórico indisponível", como previsto); as duas ações
