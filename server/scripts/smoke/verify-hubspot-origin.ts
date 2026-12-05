@@ -17,6 +17,7 @@ function requireUrl(label: string, actual: string, path = "") {
 
 const app = readJson<{ config: {
   auth: { redirectUrls: string[] };
+  support: { documentationUrl: string; supportUrl: string };
   permittedUrls: { fetch: string[]; iframe: string[]; img: string[] };
 } }>("app-hsmeta.json").config;
 for (const [key, urls] of Object.entries(app.permittedUrls)) {
@@ -27,6 +28,8 @@ const publicRedirects = app.auth.redirectUrls.filter(url => new URL(url).protoco
 if (publicRedirects.length !== 1 || publicRedirects[0] !== expected + "/oauth/callback") {
   mismatches.push("OAuth callback");
 }
+requireUrl("installation guide", app.support.documentationUrl, "/ajuda/instalacao");
+requireUrl("support page", app.support.supportUrl, "/ajuda/suporte");
 requireUrl("card API", readJson<{ apiOrigin: string }>("cards/contact-card-config.json").apiOrigin);
 
 const text = readJson<{ config: { actionUrl: string } }>("workflow-actions/send-whatsapp-text-hsmeta.json");

@@ -42,7 +42,10 @@ export default function Home() {
           <a href="/onboarding" className="button">Iniciar instalação</a>
         </section>
       </main>
-      <footer className="shell footer"><Wordmark /><a className="text-link" href="/conta">Minha conta</a></footer>
+      <footer className="shell footer"><Wordmark /><div className="actions">
+        <a className="text-link" href="/ajuda/suporte">Ajuda</a>
+        <a className="text-link" href="/conta">Minha conta</a>
+      </div></footer>
     </>
   );
 }

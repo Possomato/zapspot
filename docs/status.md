@@ -537,6 +537,15 @@ até nova autorização do mesmo número.
   o caminho da página inicial do Next até a tela de autorização do Fastify.
   Passaram 187 testes com Postgres descartável, typecheck do servidor e os
   builds do servidor e do site. A mudança está na branch local.
+- **Páginas de ajuda (Tarefa 14, parcial).** O site Next ganhou
+  `/ajuda/instalacao` e `/ajuda/suporte`, e o manifesto aponta
+  `documentationUrl` e `supportUrl` para elas; `verify-hubspot-origin.ts`
+  passou a conferi-las. Local: 188 testes com Postgres descartável, typecheck,
+  build do Next (as duas rotas estáticas), `verify-hubspot-origin.ts` com a
+  origem da VPS e `hs project validate --account 52159134`. Sem upload nem
+  deploy. `distribution` segue `private` (depende do AUP e do tier). As portas
+  locais `3103`/`3104` continuam nos `redirectUrls` porque o roteiro de smoke
+  ainda as usa.
 - **Chrome.** No perfil Gabriel, a demonstração com OAuth e SDK da Meta
   simulados completou a escolha do Inbox Comercial e exibiu
   “Canal WhatsApp conectado”. Nenhum portal real foi alterado.

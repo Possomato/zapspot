@@ -159,10 +159,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("ZapSpot site OAuth with Postgre
   });
 
   it.each([
-    ["*", false, "/onboarding"],
-    ["123", false, "/onboarding?result=erro"],
-    ["*", true, "/onboarding?result=erro"],
-  ])("installs with portal configuration %s and simulated queue failure %s", async (allowedPortals, failQueue, location) => {
+    ["*", false, false, "/onboarding"],
+    ["123", false, false, "/onboarding?result=erro"],
+    ["*", true, false, "/onboarding?result=erro"],
+    ["*", false, true, "/conta"],
+  ])("handles portal configuration %s, queue failure %s and enabled billing %s", async (allowedPortals, failQueue, billingEnabled, location) => {
     const portalId = randomInt(1_000_000_000_000, 2_000_000_000_000);
     const app = Fastify();
     let pendingTenantId: string | undefined;
@@ -182,7 +183,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("ZapSpot site OAuth with Postgre
       HUBSPOT_CLIENT_ID: "test-app", HUBSPOT_CLIENT_SECRET: "test-secret",
       ENCRYPTION_KEY: Buffer.alloc(32).toString("base64"),
     } as Env, pool, enqueue);
-    registerZapSpotSite(app, onboarding);
+    registerZapSpotSite(app, onboarding, billingEnabled ? {
+      origin: "https://zapspot.example", adminPassword: "fixture-admin", webhookSecret: "fixture-webhook",
+      summary: async () => null, checkout: async () => null, customerPortal: async () => null,
+      dashboard: async () => ({ accounts: [], billed: 0, paid: 0 }), sync: async () => {},
+    } : undefined);
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({
       access_token: "test-access", refresh_token: "test-refresh", expires_in: 1800,
       hub_id: portalId, scopes: onboarding!.scopes,
@@ -203,6 +208,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("ZapSpot site OAuth with Postgre
         cookies: { [state.name]: state.value },
       });
       expect(callback.headers.location).toBe(location);
+      if (billingEnabled) {
+        const session = callback.cookies.find(cookie => cookie.name === "__Host-zapspot-onboarding")!;
+        const cookies = { [session.name]: session.value };
+        expect((await app.inject({ url: "/onboarding/whatsapp", cookies })).headers.location).toBe("/conta");
+      }
       expect(enqueue).toHaveBeenCalledTimes(allowedPortals === "*" ? 1 : 0);
       const installed = allowedPortals === "*" && !failQueue;
       expect(await onboarding!.status(String(portalId))).toEqual(installed ? {
