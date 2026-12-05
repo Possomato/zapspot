@@ -688,7 +688,17 @@ até nova autorização do mesmo número.
   `#exclusao-de-dados` e os links do rodapé estão no ar, `/ready` 200. As quatro URLs
   (privacidade, termos, exclusão de dados e site) foram salvas no app Meta e
   conferidas na página. Ícone e categoria (Negócio e Páginas) também salvos; próximo bloqueio é a
-  verificação da empresa, que deve exigir CNPJ. Não existe rotina de exclusão
+  verificação da empresa, que deve exigir CNPJ.
+  **Alternativa sem verificação (avaliada em 2026-12-05, não adotada por ora):**
+  número comprado pela Inob na WABA da própria Inob (doc da Meta: até 2 números
+  e 250 contatos/24 h fora da janela sem verificação; o número precisa ser da
+  Inob). O código já suporta: instalação, Inbox nos dois sentidos e card por
+  `phone_number_id`; a ligação seria um insert manual em
+  `meta_waba_connections` reaproveitando o token criptografado do piloto, mais
+  o portal em `HUBSPOT_SITE_ALLOWED_PORTALS`. Ficam presos ao portal do
+  piloto: ação de workflow de template (`HUBSPOT_WORKFLOW_TEMPLATE_PILOT_PORTAL`)
+  e o espelho no Inbox das mensagens enviadas pelo card. O Boni decidiu não
+  mudar isso agora. Não existe rotina de exclusão
   automática; a política promete exclusão manual por pedido. A verificação da
   empresa na Meta deve exigir CNPJ: segue como bloqueio do App Review.
 
