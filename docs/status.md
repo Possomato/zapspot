@@ -613,20 +613,33 @@ até nova autorização do mesmo número.
   ações de workflow 2026-03 ainda cita `automation` para
   `/automation/actions/callbacks/.../complete`; conferir o envio de modelo por
   workflow no app novo. Contas de teste do desenvolvedor (`52159134` e
-  `52417637`) instalam sem allowlist. O app antigo `56758508` segue atendendo o
-  piloto; nada mudou na VPS. Local: 188 testes, typecheck e `hs project
+  `52417637`) instalam sem allowlist. Local: 188 testes, typecheck e `hs project
   validate`. A chave de desenvolvedor do `.env` é do portal `52159134` e a API
   recusa usá-la com o app novo.
-- **Roteiro da troca do piloto para o app `65318019`.** (1) Boni: pôr no `.env`
-  local a chave de desenvolvedor da `52159124` e o client secret novo. (2)
-  Registrar o canal customizado do app novo com `webhookUrl` da VPS. (3) No
-  Postgres: apontar o tenant do `52159134` e o canal global para o app e o canal
-  novos. (4) Dokploy: `HUBSPOT_APP_ID`, `HUBSPOT_CLIENT_ID` e (Boni)
-  `HUBSPOT_CLIENT_SECRET`; deploy. (5) Reinstalar no `52159134` com escopos de
-  workflow, conectar a conta de canal ao Inbox Comercial, pôr o card novo no
-  layout, trocar as ações nos workflows `1938653853` e `1943373179`, refazer a
-  regressão e só então desinstalar o app antigo. Entre (3) e (5) o piloto fica
-  fora do ar. Depois, a Tarefa 15 no portal `52417637`.
+- **Piloto trocado para o app `65318019`, 2026-12-05; regressão pendente.**
+  Canal customizado do app novo registrado com a chave de desenvolvedor da
+  `52159124` e `webhookUrl` da VPS: canal **`4089079`** (o `3718607` era do app
+  antigo). Postgres, numa transação: tenant do `52159134` apontado para o app
+  `65318019`, escopos do token zerados para a reinstalação passar pela trava
+  de perda de escopo, e `custom_channels` trocado para `4089079`. Dokploy com
+  `HUBSPOT_APP_ID`, `HUBSPOT_CLIENT_ID` e `HUBSPOT_CLIENT_SECRET` novos e
+  `HUBSPOT_SITE_ALLOWED_PORTALS=*` (seguro enquanto a distribuição é
+  `private`); deploy da imagem do server
+  `sha256:ca069f52ffd0a04dbce155aee70d8a7e79993b2bd1dd4806734874b705ab0b97`
+  (web inalterada). Reinstalado no `52159134` pelo site com os escopos
+  `workflows.all.*`. A conta de canal foi religada ao Inbox Comercial
+  (`948001000`) pelo `HubSpotChannelAdmin`, dentro do worker: `4246569733` →
+  **`4690257684`**. Cards do app novo nos layouts de Contato, prévia de Leads e
+  registro de Negócio (o antigo saiu dos três); no Chrome, os cards de Lead e
+  Negócio mostraram o histórico do contato. Workflows `1938653853` (texto,
+  ação `1-281111148`, mesmo texto e tokens) e `1943373179` (modelo, ação
+  `1-281111581`, mesmo template) usam as ações do app novo; o seletor de
+  modelos carregou pelo app novo. `.env` local: `HUBSPOT_DEV_ACCOUNT_API_KEY`
+  e `HUBSPOT_NEW_CLIENT_SECRET` (nomes só; valores fora do git).
+  **Falta:** regressão (entrada pelo canal `4089079`, resposta pelo Inbox,
+  envio pelo card, as duas ações de workflow, confirmando o callback de modelo
+  com `workflows.all.*`), depois desinstalar o app antigo `56758508` do
+  `52159134`. Em seguida, a Tarefa 15 no portal `52417637`.
 
 [Plano de implementação](superpowers/plans/2026-12-05-public-onboarding.md) ·
 [Arquitetura do OAuth](architecture.md#oauth) ·
