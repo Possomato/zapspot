@@ -574,11 +574,35 @@ até nova autorização do mesmo número.
   `META_APP_ID` e `META_EMBEDDED_SIGNUP_CONFIG_ID` estão no `.env` local.
   Continuam com o Boni: verificação do negócio e App Review da Meta, AUP e
   decisão de tier da HubSpot.
-- **Próximo passo.** Publicar a imagem nova na VPS (migrações `tenant_setup`
-  e `meta_registration_pending`), pôr no Environment do Dokploy `META_APP_ID`,
-  `META_EMBEDDED_SIGNUP_CONFIG_ID` e `52417637` em `HUBSPOT_SITE_ALLOWED_PORTALS`,
-  e rodar a Tarefa 15 no portal `52417637` via Chrome. Só depois avaliar a
-  distribuição do Marketplace e ativar o curinga fora de teste.
+- **Deploy na VPS, 2026-12-05 13:46 UTC (pelo Claude no Chrome).** No terminal
+  do Postgres do Dokploy, as migrações `1760284195000_tenant_setup` e
+  `1760284196000_meta_registration_pending` foram aplicadas em
+  `zapspot_piloto` numa transação com `set role zapspot_app` (dono confirmado)
+  e registradas em `pgmigrations`. A conexão Meta do piloto já tem token
+  próprio (`access_token_enc`), necessário porque o servidor não lê mais
+  `META_ACCESS_TOKEN`. Compose "ZapSpot Release" com as imagens do commit
+  `98816c6` (`zapspot-server@sha256:8a977757…`, `zapspot-web@sha256:2e648266…`)
+  e `ZAPSPOT_INBOX_AUDIO_MIRROR_PORTAL=52159134` explícito em API e worker.
+  Environment: `HUBSPOT_SITE_ALLOWED_PORTALS=52159134,52417637`, `META_APP_ID`,
+  `META_EMBEDDED_SIGNUP_CONFIG_ID` e `HUBSPOT_OAUTH_API_VERSION=2026-09`.
+  Deploy concluído em 16 s; worker `healthy` com adapters `real`. De fora:
+  `/health`, `/ready`, `/health/sync`, `/`, `/onboarding`, `/ajuda/instalacao`,
+  `/ajuda/suporte` e `/site/whatsapp-signup.js` em 200. Regressão do piloto
+  (entrada, resposta, card, workflow) ainda não refeita.
+- **Bloqueio da Tarefa 15.** A tela de OAuth mostrou `52417637`
+  desabilitado, e a Distribuição do app recusa adicionar contas: "Você não pode
+  instalar este aplicativo em uma conta diferente porque está em uma conta de
+  teste de desenvolvedor". O projeto `zapspot` (app `56758508`) vive no portal
+  de teste `52159134`, então só instala nele. Para qualquer instalação de fora
+  (e para a distribuição `marketplace`), o app precisa existir na conta de
+  desenvolvedor `52159124`: novo app ID, client ID e secret, canal
+  customizado registrado de novo para o app novo, reinstalação no piloto e
+  workflows republicados. Observação: com lista de portais (sem `*`), a URL de
+  instalação pede só os escopos do piloto, sem `crm.schemas.*.write` e
+  `automation`; o provisionamento completo só é exercitado com `*`.
+- **Próximo passo.** Decidir com o Boni a mudança do app para a conta de
+  desenvolvedor `52159124` (o secret novo vai no Dokploy pelo Boni) e então
+  rodar a Tarefa 15 no portal `52417637`.
 
 [Plano de implementação](superpowers/plans/2026-12-05-public-onboarding.md) ·
 [Arquitetura do OAuth](architecture.md#oauth) ·
