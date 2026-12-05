@@ -22,14 +22,18 @@ O callback padrão do app Meta continua num túnel antigo (precedência do núme
 e da WABA). **Aceite, 2026-12-05 00:02 UTC:** uma entrada real do WhatsApp chegou
 pela VPS (evento Meta com assinatura válida, processado; mensagem `inbound`
 publicada no Inbox Comercial, um job concluído, sem duplicata) e o usuário a
-viu no Inbox Comercial. A resposta pelo Inbox Comercial saiu pela VPS às
-00:04:44 (`outbound`, com wamid e ID da HubSpot) e recebeu da Meta os recibos
-`sent`, `delivered` e `read` com assinatura válida, processados. Os recibos
-ficam em `webhook_events_meta` (o card lê dali); `messages.status` da saída
-permanece `sent` por desenho. Sem wamid nem ID da HubSpot duplicados. **Texto
-nos dois sentidos aceito na VPS.** **Próximo passo:** modelo no mesmo thread,
-os dois workflows, catálogo e anexos em testes separados; depois limpeza do
-roteiro (transferência, base de ensaio, Vercel) e alerta externo. [Roteiro do corte](superpowers/plans/2026-12-04-vps-cutover-runbook.md).
+viu no Inbox Comercial. Uma resposta de texto saiu pela VPS às 00:04:44 e um
+modelo às 00:06:48, ambos `outbound`, com wamid, ID da HubSpot e o mesmo thread
+da entrada; a Meta devolveu `sent` e `delivered` (o texto também `read`) com
+assinatura válida, processados. Os dois envios têm chave de idempotência
+`card:`, ou seja, partiram do card do CRM, não do Inbox Comercial; nenhum
+evento chegou em `webhook_events_hubspot`. Os recibos ficam em
+`webhook_events_meta` (o card lê dali); `messages.status` da saída permanece
+`sent` por desenho. Seis jobs concluídos, sem wamid nem ID da HubSpot
+duplicados. **Aceitos na VPS:** entrada, texto e modelo pelo card. **Próximo
+passo:** responder pelo Inbox Comercial (Conversas) para exercitar o callback
+do canal `3718607` na VPS; depois os dois workflows, catálogo e anexos; por
+fim a limpeza do roteiro e o alerta externo. [Roteiro do corte](superpowers/plans/2026-12-04-vps-cutover-runbook.md).
 
 **Local.** Passaram 161 testes com Postgres isolado, build, typechecks e
 verificações sintéticas de atualização do card e do Inbox. O preflight
