@@ -22,8 +22,14 @@ O callback padrão do app Meta continua num túnel antigo (precedência do núme
 e da WABA). **Aceite, 2026-12-05 00:02 UTC:** uma entrada real do WhatsApp chegou
 pela VPS (evento Meta com assinatura válida, processado; mensagem `inbound`
 publicada no Inbox Comercial, um job concluído, sem duplicata) e o usuário a
-viu no Inbox Comercial. **Próximo passo:** completar o aceite — resposta até `delivered`, modelo no mesmo thread,
-workflows e anexos. [Roteiro do corte](superpowers/plans/2026-12-04-vps-cutover-runbook.md).
+viu no Inbox Comercial. A resposta pelo Inbox Comercial saiu pela VPS às
+00:04:44 (`outbound`, com wamid e ID da HubSpot) e recebeu da Meta os recibos
+`sent`, `delivered` e `read` com assinatura válida, processados. Os recibos
+ficam em `webhook_events_meta` (o card lê dali); `messages.status` da saída
+permanece `sent` por desenho. Sem wamid nem ID da HubSpot duplicados. **Texto
+nos dois sentidos aceito na VPS.** **Próximo passo:** modelo no mesmo thread,
+os dois workflows, catálogo e anexos em testes separados; depois limpeza do
+roteiro (transferência, base de ensaio, Vercel) e alerta externo. [Roteiro do corte](superpowers/plans/2026-12-04-vps-cutover-runbook.md).
 
 **Local.** Passaram 161 testes com Postgres isolado, build, typechecks e
 verificações sintéticas de atualização do card e do Inbox. O preflight
