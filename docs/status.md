@@ -685,8 +685,10 @@ até nova autorização do mesmo número.
   Publicados na VPS em 2026-12-05 com a imagem web
   `sha256:87357a841c94aaa17ae80c078e8c58a8cc24cf1eaa5aa50734dc57c408fad568`
   (server inalterado): `/privacidade`, `/termos` e `/` respondem 200, a âncora
-  `#exclusao-de-dados` e os links do rodapé estão no ar, `/ready` 200. Falta o
-  Boni preencher as quatro URLs no app Meta (ver meta-app-review.md). Não existe rotina de exclusão
+  `#exclusao-de-dados` e os links do rodapé estão no ar, `/ready` 200. As quatro URLs
+  (privacidade, termos, exclusão de dados e site) foram salvas no app Meta e
+  conferidas na página. Faltam ícone e categoria do app; próximo bloqueio é a
+  verificação da empresa, que deve exigir CNPJ. Não existe rotina de exclusão
   automática; a política promete exclusão manual por pedido. A verificação da
   empresa na Meta deve exigir CNPJ: segue como bloqueio do App Review.
 

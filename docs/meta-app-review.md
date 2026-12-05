@@ -29,11 +29,11 @@ Em App Dashboard → Configurações do app → Básico, em 2026-12-05 estavam v
 
 | Campo | Situação | Sugestão |
 |---|---|---|
-| URL da Política de Privacidade | vazio; página publicada em 2026-12-05 | usar `https://zapspot.pingodeluz.com/privacidade` |
-| URL dos Termos de Serviço | vazio; página publicada em 2026-12-05 | usar `https://zapspot.pingodeluz.com/termos` |
-| Exclusão de dados do usuário | vazio | `https://zapspot.pingodeluz.com/privacidade#exclusao-de-dados` |
-| URL do site (plataforma web) | vazio | `https://zapspot.pingodeluz.com` |
-| Ícone do app e categoria | conferir | ícone 1024×1024 do ZapSpot; categoria "Negócios e páginas" ou equivalente |
+| URL da Política de Privacidade | salva em 2026-12-05 | usar `https://zapspot.pingodeluz.com/privacidade` |
+| URL dos Termos de Serviço | salva em 2026-12-05 | usar `https://zapspot.pingodeluz.com/termos` |
+| Exclusão de dados do usuário | salva em 2026-12-05 | `https://zapspot.pingodeluz.com/privacidade#exclusao-de-dados` |
+| URL do site (plataforma web) | salva em 2026-12-05 | `https://zapspot.pingodeluz.com` |
+| Ícone do app e categoria | vazios em 2026-12-05 | ícone [docs/assets/zapspot-icon-1024.png](assets/zapspot-icon-1024.png); categoria "Negócios e páginas" ou equivalente |
 
 A política de privacidade e os termos são textos jurídicos: o Boni decide o
 conteúdo. A página de suporte já existe em `/ajuda/suporte`.
