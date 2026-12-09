@@ -1,5 +1,4 @@
-import { MONTHLY_PRICE, registerSiteBilling, type SiteBilling } from "./site-billing.js";
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -15,13 +14,12 @@ const callbackQuery = z.object({ code: z.string().min(1).max(1024).optional(), s
 
 const metaId = z.string().regex(/^[1-9]\d{0,29}$/);
 const whatsAppBody = z.strictObject({
-  code: z.string().min(1).max(4096), wabaId: metaId, phoneNumberId: metaId, businessId: metaId,
+  token: z.string().min(1).max(4096).regex(/^[A-Za-z0-9._~-]+$/),
+  pin: z.union([z.string().regex(/^\d{6}$/), z.literal("")]).optional(),
+  wabaId: metaId, phoneNumberId: metaId, businessId: metaId, binding: z.string().max(200),
 });
 
 export type SiteWhatsApp = {
-  appId: string;
-  configId: string;
-  graphVersion: string;
   connect: ReturnType<typeof createConnectWhatsApp>;
 };
 
@@ -37,6 +35,8 @@ export type SiteSetupStatus = {
 };
 
 export type SiteOnboarding = {
+  adminPassword: string;
+  portalId: string;
   clientId: string;
   redirectUri: string;
   signingSecret: string;
@@ -53,7 +53,7 @@ function page(title: string, content: string) {
 <link rel="icon" type="image/svg+xml" href="/site/zapspot-icon.svg">
   <link rel="stylesheet" href="/site/styles.css"></head><body>
 <header class="top shell"><a class="wordmark" href="/"><img src="/site/zapspot-logo.svg" width="150" height="50" alt="ZapSpot"></a>
-<a class="text-link" href="/">Conhecer o ZapSpot</a></header>
+<a class="text-link" href="/">Voltar ao ZapSpot</a></header>
 <main class="shell flow-page">${content}</main></body></html>`;
 }
 
@@ -89,73 +89,86 @@ function escapeHtml(value: string) {
 function html(reply: FastifyReply, title: string, content: string) {
   return reply.type("text/html; charset=utf-8").header("Cache-Control", "no-store")
     .header("Referrer-Policy", "same-origin").header("X-Content-Type-Options", "nosniff")
+    .header("Content-Security-Policy", "default-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'")
     .send(page(title, content));
 }
 
 export function registerZapSpotSite(
-  app: FastifyInstance, onboarding?: SiteOnboarding, billing?: SiteBilling, whatsApp?: SiteWhatsApp,
+  app: FastifyInstance, onboarding?: SiteOnboarding, whatsApp?: SiteWhatsApp,
   inbox?: ReturnType<typeof createSiteInbox>,
+  site: { operatorName?: string; webInboxEnabled?: boolean } = {},
 ) {
   const assets = [
-    ["/", "index.html", "text/html; charset=utf-8"],
     ["/site/styles.css", "styles.css", "text/css; charset=utf-8"],
-    ["/site/whatsapp-signup.js", "whatsapp-signup.js", "application/javascript; charset=utf-8"],
     ["/site/app.js", "app.js", "application/javascript; charset=utf-8"],
     ["/site/zapspot-logo.svg", "zapspot-logo.svg", "image/svg+xml"],
     ["/site/zapspot-icon.svg", "zapspot-icon.svg", "image/svg+xml"],
   ] as const;
-  app.addContentTypeParser("application/x-www-form-urlencoded", { parseAs: "string" },
-    (_request, body, done) => done(null, Object.fromEntries(new URLSearchParams(String(body)))));
   for (const [path, file, mimeType] of assets) {
     app.get(path, async (_request, reply) => reply.type(mimeType).header("X-Content-Type-Options", "nosniff")
       .header("Cache-Control", "no-cache").send(await readFile(new URL(file, folder))));
   }
+  const instance = { operatorName: site.operatorName || null, webInboxEnabled: Boolean(site.webInboxEnabled) };
+  app.get("/api/instance", async (_request, reply) =>
+    reply.header("Cache-Control", "no-store").send(instance));
+  app.get("/", async (_request, reply) => {
+    const home = await readFile(new URL("index.html", folder), "utf8");
+    return reply.type("text/html; charset=utf-8").header("Cache-Control", "no-cache").send(home
+      .replace("<!-- operator -->", () => instance.operatorName
+        ? "Operada por <strong>" + escapeHtml(instance.operatorName) + "</strong>" : "Operador a configurar")
+      .replace("<!-- inbox -->", instance.webInboxEnabled
+        ? '<a class="text-link" href="/inbox">Abrir Inbox web</a>' : "<span>Inbox web desabilitado</span>"));
+  });
+  void app.register(async setup => {
+    const expected = onboarding && createHash("sha256").update("admin:" + onboarding.adminPassword).digest();
+    const origin = onboarding && new URL(onboarding.redirectUri).origin;
+    setup.addHook("onRequest", async (request, reply) => {
+      reply.header("Cache-Control", "no-store").header("Referrer-Policy", "no-referrer");
+      if (!expected) return html(reply.code(503), "Instalação indisponível",
+        "<h1>Assistente desabilitado</h1><p>Ative o assistente na configuração da instância.</p>");
 
-  if (!billing) app.get("/checkout", async (_request, reply) => html(reply, "Checkout de demonstração", `
-    <h1>Experimente o ZapSpot</h1>
-    <p>Simule a contratação para conhecer o fluxo de instalação.</p>
-    <section class="panel" aria-labelledby="order-title"><h2 id="order-title">Resumo do pedido</h2>
-    <p><strong>ZapSpot · Acesso de teste</strong></p>
-    <p>Plano mensal <strong>${MONTHLY_PRICE}</strong></p>
-    <p>Total simulado <strong>R$ 0,00</strong></p>
-    <p>Nenhum pagamento será processado. Esta etapa não solicita dados bancários.</p>
-    <form method="post" enctype="text/plain" action="/checkout/simular"><button class="button" type="submit">Simular checkout</button></form>
-    </section>`));
+      const credentials = /^Basic ([A-Za-z0-9+/]+={0,2})$/i.exec(request.headers.authorization ?? "")?.[1];
+      const actual = credentials && createHash("sha256").update(Buffer.from(credentials, "base64")).digest();
+      if (!actual || !timingSafeEqual(expected, actual)) {
+        return reply.header("WWW-Authenticate", 'Basic realm="ZapSpot Setup", charset="UTF-8"').code(401).send();
+      }
+      if (request.method === "POST" && request.headers.origin !== origin) return reply.code(403).send();
+    });
+    // Setup accepts HTML form submissions. Keep the webhook raw JSON parser out of this scope.
+    setup.removeContentTypeParser("application/json");
+    setup.addContentTypeParser("application/x-www-form-urlencoded", { parseAs: "string" },
+      (_request, body, done) => done(null, Object.fromEntries(new URLSearchParams(String(body)))));
+    registerSetupRoutes(setup, onboarding, whatsApp, inbox);
+  });
+}
 
-  if (!billing) app.post("/checkout/simular", async (_request, reply) => reply.header("Cache-Control", "no-store")
-    .code(303).redirect("/onboarding?checkout=simulado"));
-
+function registerSetupRoutes(
+  app: FastifyInstance, onboarding?: SiteOnboarding, whatsApp?: SiteWhatsApp, inbox?: ReturnType<typeof createSiteInbox>,
+) {
   const secure = onboarding?.redirectUri.startsWith("https:") ?? false;
   const stateCookie = secure ? "__Host-zapspot-state" : "zapspot-state";
   const sessionCookie = secure ? "__Host-zapspot-onboarding" : "zapspot-onboarding";
-
   const verifiedPortal = (request: FastifyRequest) => {
-    const parsed = accountId.safeParse(onboarding && verifiedValue(onboarding.signingSecret, cookie(request, sessionCookie)));
-    return parsed.success ? parsed.data : undefined;
+    if (!onboarding) return undefined;
+    const portal = verifiedValue(onboarding.signingSecret, cookie(request, sessionCookie));
+    return portal === onboarding.portalId ? portal : undefined;
   };
-  if (billing) registerSiteBilling(app, billing, {
-    portalId: verifiedPortal, html,
-    installationActive: async (portalId) => Boolean(await onboarding?.status(portalId)),
-  });
-  else app.get("/conta", (_request, reply) => reply.redirect("/onboarding"));
 
-  app.get<{ Querystring: { checkout?: string; result?: string } }>("/onboarding", async (request, reply) => {
+  app.get<{ Querystring: { result?: string } }>("/onboarding", async (request, reply) => {
     const portalId = verifiedPortal(request);
-    const state = onboarding && portalId ? await onboarding.status(portalId).catch(() => null) : null;
-    if (billing && portalId && state && !(await billing.summary(portalId))?.active) return reply.redirect("/conta");
+    const state = onboarding ? await onboarding.status(onboarding.portalId).catch(() => undefined) : null;
+    if (state === undefined) return html(reply.code(503), "Instalação indisponível",
+      '<h1>Instalação temporariamente indisponível</h1><a href="/onboarding">Tentar de novo</a>');
     const notice = request.query.result === "erro"
       ? '<p class="notice" role="status">A conexão não foi concluída. Inicie novamente para autorizar o ZapSpot.</p>'
-      : request.query.checkout === "simulado"
-        ? '<p class="notice" role="status">Checkout simulado concluído. Você pode continuar para a instalação.</p>' : "";
+      : "";
     const mainButton = state && portalId
       ? state.whatsapp
         ? state.inbox !== true && inbox
           ? '<a class="button" href="/onboarding/inbox">Escolher Inbox</a>'
           : `<a class="button" href="https://app.hubspot.com/contacts/${portalId}/objects/0-1">Abrir contatos na HubSpot</a>`
         : `<a class="button" href="/onboarding/whatsapp">${state.reconnect ? "Reconectar WhatsApp" : "Conectar WhatsApp"}</a>`
-      : onboarding
-        ? '<a class="button" href="/oauth/install">Instalar na HubSpot</a>'
-        : '<a class="button" href="/onboarding/demo">Simular instalação</a>';
+      : `<a class="button" href="/oauth/install">${state ? "Autorizar sessão na HubSpot" : "Autorizar na HubSpot"}</a>`;
     return html(reply, "Instalação", `
       <h1>Instale o ZapSpot</h1><p>Conecte sua conta HubSpot e confira as etapas para começar a atender pelo WhatsApp.</p>${notice}
       ${onboarding && !state ? `<div class="install-prep">
@@ -176,8 +189,11 @@ export function registerZapSpotSite(
         ${state ? `<li><strong>Inbox da HubSpot</strong><span>${state.inbox ? "Canal WhatsApp conectado."
           : "Escolha um Inbox depois de conectar o WhatsApp."}</span></li>` : ""}
       </ol>
-      ${state?.setupError && onboarding?.retryProvision ? '<form method="post" action="/onboarding/retry"><button class="button" type="submit">Tentar provisionar de novo</button></form>' : ""}
+      ${portalId && state?.setupError && onboarding?.retryProvision ? '<form method="post" action="/onboarding/retry"><button class="button" type="submit">Tentar provisionar de novo</button></form>' : ""}
       ${mainButton}
+      ${portalId && state?.whatsapp && whatsApp ? '<a class="text-link" href="/onboarding/whatsapp">Atualizar token WhatsApp</a>' : ""}
+      ${state?.inbox ? "<p>Teste o envio e o recebimento de uma mensagem para validar a instalação.</p>" : ""}
+      ${state && !whatsApp ? "<p>A conexão direta com a Meta está desabilitada nesta instância.</p>" : ""}
       ${state && portalId && !state.whatsapp
         ? `<a class="text-link" href="https://app.hubspot.com/contacts/${portalId}/objects/0-1">Abrir contatos na HubSpot</a>` : ""}
       ${state?.inbox && portalId ? `<section class="panel"><h2>Conclua na HubSpot</h2>
@@ -185,59 +201,71 @@ export function registerZapSpotSite(
         Para Leads, repita no layout do objeto Leads.</p>
         <p>Ao editar um workflow, procure WhatsApp nas ações.</p>
       </section>` : ""}
-      ${onboarding ? "" : '<p class="notice">Este ambiente simula a instalação. Nenhuma conta é conectada.</p>'}`);
+    `);
   });
 
-  app.get("/onboarding/whatsapp", async (request, reply) => {
+  app.get<{ Querystring: { result?: string } }>("/onboarding/whatsapp", async (request, reply) => {
     const portalId = verifiedPortal(request);
     if (!portalId || !onboarding || !await onboarding.status(portalId)) return reply.redirect("/onboarding");
-    if (billing && !(await billing.summary(portalId))?.active) return reply.redirect("/conta");
-    reply.header("Content-Security-Policy", "default-src 'self'; script-src 'self' https://connect.facebook.net; " +
-      "frame-src https://www.facebook.com https://web.facebook.com; connect-src 'self' https://www.facebook.com https://graph.facebook.com; " +
-      "base-uri 'none'; frame-ancestors 'none'; object-src 'none'");
+    if (!whatsApp) return html(reply.code(503), "Conectar WhatsApp",
+      '<h1>Conexão direta indisponível</h1><p>Configure o app Meta e o adapter real para conectar o número.</p>');
+    const binding = signedValue(onboarding.signingSecret, `whatsapp-${portalId}`, maxSessionAge);
+    const notices = new Map([
+      ["phone_in_use", "O número já está vinculado a outra conta ou instalação."],
+      ["number_already_connected", "Esta instalação já tem outro número vinculado."],
+      ["meta_failed", "A conexão falhou. Confira o app, o token, as permissões, os IDs, o PIN e o webhook na Meta."],
+    ]);
+    const notice = request.query.result && notices.get(request.query.result);
     return html(reply, "Conectar WhatsApp", `
-      <h1>Conecte seu WhatsApp</h1>
-      ${whatsApp ? `<section class="panel" data-meta-app-id="${whatsApp.appId}" data-config-id="${whatsApp.configId}"
-        data-graph-version="${whatsApp.graphVersion}"
-        data-signup-session="${signedValue(onboarding.signingSecret, `whatsapp-${portalId}`, maxSessionAge)}">
-        <p>A Meta vai pedir que você escolha a conta da empresa e verifique o número.</p>
-        <p>Cadastre o meio de pagamento da empresa no WhatsApp Manager para enviar mensagens.</p>
-        <button class="button" id="connect" type="button" disabled>Abrir configuração da Meta</button>
-        <p id="signup-status" role="status">Carregando configuração…</p>
-      </section><script src="/site/whatsapp-signup.js" defer></script>`
-        : "<p>Conexão do WhatsApp ainda não disponível.</p>"}
+      <h1>Conecte o WhatsApp da empresa</h1>
+      ${notice ? `<p class="notice" role="status">${notice}</p>` : ""}
+      <p>No painel do app Meta, configure o callback <code>${escapeHtml(new URL(onboarding.redirectUri).origin)}/webhooks/meta</code>,
+        use o token de verificação definido no servidor e habilite o campo <code>messages</code>.</p>
+      <form class="panel" method="post" action="/onboarding/whatsapp" autocomplete="off">
+        <input type="hidden" name="binding" value="${binding}">
+        <label for="business">ID do portfólio empresarial Meta</label>
+        <input id="business" name="businessId" type="text" inputmode="numeric" pattern="[1-9][0-9]{0,29}" maxlength="30" required>
+        <label for="waba">ID da conta do WhatsApp Business (WABA)</label>
+        <input id="waba" name="wabaId" type="text" inputmode="numeric" pattern="[1-9][0-9]{0,29}" maxlength="30" required>
+        <label for="phone">ID do número de telefone na Meta</label>
+        <input id="phone" name="phoneNumberId" type="text" inputmode="numeric" pattern="[1-9][0-9]{0,29}" maxlength="30" required>
+        <label for="token">Token do usuário do sistema administrador</label>
+        <input id="token" name="token" type="password" maxlength="4096" required>
+        <label for="pin">PIN atual de verificação em duas etapas (se já configurado)</label>
+        <input id="pin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6">
+        <p>Ao confirmar, o ZapSpot vincula o app à WABA para receber webhooks e registra o número na Cloud API
+          se esta for a primeira conexão. Nessa etapa, se não houver PIN, deixe o campo vazio para gerar um.
+          Para atualizar credenciais, informe os mesmos IDs.</p>
+        <button class="button" type="submit">Confirmar conexão</button>
+      </form>
       <a class="text-link" href="/onboarding">Voltar à instalação</a>`);
   });
 
   app.post("/onboarding/whatsapp", { logLevel: "silent", bodyLimit: 8192 }, async (request, reply) => {
-    reply.header("Cache-Control", "no-store");
     const portalId = verifiedPortal(request);
     if (!portalId || !onboarding) return reply.code(401).send({ error: "session_required" });
-    if (request.headers.origin !== new URL(onboarding.redirectUri).origin) return reply.code(403).send({ error: "invalid_origin" });
     if (!whatsApp) return reply.code(503).send({ error: "unavailable" });
-    const signupSession = request.headers["x-zapspot-signup-session"];
-    if (typeof signupSession !== "string" ||
-        verifiedValue(onboarding.signingSecret, signupSession) !== `whatsapp-${portalId}`) {
+    const input = whatsAppBody.safeParse(request.body);
+    if (!input.success) return reply.code(400).send({ error: "invalid_credentials" });
+    const { binding, pin, ...credentials } = input.data;
+    if (verifiedValue(onboarding.signingSecret, binding) !== `whatsapp-${portalId}`) {
       return reply.code(401).send({ error: "session_required" });
     }
-    if (!await onboarding.status(portalId)) return reply.code(401).send({ error: "session_required" });
-    if (billing && !(await billing.summary(portalId))?.active) return reply.code(403).send({ error: "payment_required" });
-    const input = whatsAppBody.safeParse(request.body);
-    if (!input.success) return reply.code(400).send({ error: "invalid_signup" });
     try {
-      const result = await whatsApp.connect(portalId, input.data);
-      if (result === "phone_in_use" || result === "number_already_connected") return reply.code(409).send({ error: result });
+      const result = await whatsApp.connect(portalId, pin ? { ...credentials, pin } : credentials);
+      if (result === "phone_in_use" || result === "number_already_connected") {
+        return reply.code(303).redirect(`/onboarding/whatsapp?result=${result}`);
+      }
       if (result === "no_installation") return reply.code(401).send({ error: "session_required" });
-      return reply.header("X-ZapSpot-Next", inbox ? "/onboarding/inbox" : "/onboarding").code(204).send();
+      return reply.code(303).redirect(inbox ? "/onboarding/inbox" : "/onboarding");
     } catch {
-      return reply.code(502).send({ error: "meta_failed" });
+      return reply.code(303).redirect("/onboarding/whatsapp?result=meta_failed");
     }
   });
 
   app.get<{ Querystring: { result?: string } }>("/onboarding/inbox", async (request, reply) => {
     const portalId = verifiedPortal(request);
     if (!portalId || !onboarding || !await onboarding.status(portalId)) return reply.redirect("/onboarding");
-    if (billing && !(await billing.summary(portalId))?.active) return reply.redirect("/conta");
     if (!inbox) return html(reply, "Inbox da HubSpot", "<h1>Conecte o Inbox</h1><p>A configuração do Inbox ainda não está disponível.</p>");
     try {
       const choices = await inbox.options(portalId);
@@ -270,12 +298,10 @@ export function registerZapSpotSite(
   app.post("/onboarding/inbox", { bodyLimit: 2048 }, async (request, reply) => {
     const portalId = verifiedPortal(request);
     if (!portalId || !onboarding || !inbox) return reply.code(303).redirect("/onboarding");
-    if (request.headers.origin !== new URL(onboarding.redirectUri).origin) return reply.code(403).send();
     const input = z.object({ inboxId: accountId, connectionId: z.uuid(), binding: z.string() }).safeParse(request.body);
     if (!input.success || verifiedValue(onboarding.signingSecret, input.data.binding) !== `inbox-${portalId}`) {
       return reply.code(400).send();
     }
-    if (billing && !(await billing.summary(portalId))?.active) return reply.code(303).redirect("/conta");
     let result: string;
     try {
       result = await inbox.connect(portalId, input.data.connectionId, input.data.inboxId);
@@ -290,17 +316,9 @@ export function registerZapSpotSite(
   app.post("/onboarding/retry", async (request, reply) => {
     const portalId = verifiedPortal(request);
     if (!portalId || !onboarding) return reply.code(303).redirect("/onboarding");
-    if (request.headers.origin !== new URL(onboarding.redirectUri).origin) return reply.code(403).send();
     await onboarding.retryProvision?.(portalId);
     return reply.code(303).redirect("/onboarding");
   });
-
-  app.get("/onboarding/demo", async (_request, reply) => html(reply, "Instalação simulada", `
-    <h1>Instalação simulada</h1>
-    <p>Você concluiu o percurso de demonstração.</p>
-    <ol class="steps"><li><strong>HubSpot</strong><span>Autorização simulada.</span></li>
-    <li><strong>WhatsApp</strong><span>Conexão do número pendente em uma instalação real.</span></li></ol>
-    <a class="button" href="/">Voltar ao ZapSpot</a>`));
 
   app.get("/oauth/install", async (_request, reply) => {
     if (!onboarding) return reply.redirect("/onboarding");
@@ -326,11 +344,12 @@ export function registerZapSpotSite(
     if (!input.success || input.data.error || !expected || !input.data.code || expected !== input.data.state) return error();
     try {
       const portalId = accountId.parse(await onboarding.install(input.data.code));
+      if (portalId !== onboarding.portalId) return error();
       setCookies(reply, secure, [
         [stateCookie, "", 0],
         [sessionCookie, signedValue(onboarding.signingSecret, portalId, maxSessionAge), maxSessionAge],
       ]);
-      return reply.redirect(billing ? "/conta" : "/onboarding");
+      return reply.redirect("/onboarding");
     } catch {
       return error();
     }

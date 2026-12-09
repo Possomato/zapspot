@@ -71,6 +71,8 @@ p { color: var(--muted); }
 .panel, .steps li { padding: 21px; border: 1px solid var(--line); background: white; border-radius: 12px; }
 .panel { margin-top: 26px; }
 .panel p { margin-top: 7px; }
+.panel label { display: block; margin-top: 12px; }
+.panel input:not([type="hidden"]) { display: block; width: min(100%, 30rem); padding: 8px; }
 .steps { display: grid; gap: 10px; padding: 0; list-style: none; margin-block: 24px; }
 .steps strong { display: block; margin-bottom: 3px; }
 .steps span { color: var(--muted); }
@@ -85,13 +87,3 @@ p { color: var(--muted); }
   .shell { width: calc(100% - 32px); }
   .footer { align-items: start; flex-direction: column; justify-content: center; }
 }
-
-.billing-summary {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: 12px 24px;
-}
-.billing-summary strong { display: block; font-size: 1.25rem; }
-.billing-table { overflow-x: auto; }
-.billing-table table { border-collapse: collapse; width: 100%; white-space: nowrap; }
-.billing-table th, .billing-table td { text-align: left; padding: 12px; border-bottom: 1px solid rgba(120, 134, 147, .25); }

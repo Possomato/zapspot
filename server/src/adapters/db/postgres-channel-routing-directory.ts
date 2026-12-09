@@ -40,11 +40,10 @@ function toRouting(row: Row): ChannelRouting {
 export class PostgresChannelRoutingDirectory implements ChannelRoutingDirectory {
   constructor(
     private readonly pool: Pool,
-    private readonly billingAllowed?: (tenantId: string) => Promise<boolean>,
   ) {}
 
   private async entitledRouting(row: Row | undefined): Promise<ChannelRouting | null> {
-    if (!row || (this.billingAllowed && !await this.billingAllowed(row.tenant_id))) return null;
+    if (!row) return null;
     return toRouting(row);
   }
 

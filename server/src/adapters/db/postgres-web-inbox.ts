@@ -10,7 +10,6 @@ const pageSize = 40;
 
 export function buildWebInbox(
   env: Env, pool: Pool, tokens: HubSpotTokenStore, card?: ContactWhatsAppCardDeps,
-  billingAllowed?: (tenantId: string) => Promise<boolean>,
 ): WebInboxDeps | undefined {
   const portalId = env.ZAPSPOT_INBOX_PORTAL;
   if (!portalId) return undefined;
@@ -32,7 +31,7 @@ export function buildWebInbox(
     portalId, hashes, card,
     list: async (userId, after) => {
       const tenant = await tenants.findTenant(portalId, card.appId);
-      if (!tenant || (billingAllowed && !await billingAllowed(tenant))) return { items: [], nextAfter: null };
+      if (!tenant) return { items: [], nextAfter: null };
       const { rows } = await pool.query<{ id: string; phone: string; last_at: Date | null; preview: string }>(
         `select c.hubspot_contact_id as id, c.phone_e164 as phone, latest.created_at as last_at,
              coalesce(nullif(latest.text_body, ''),

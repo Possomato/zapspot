@@ -5,7 +5,7 @@ import type { SiteOnboarding, SiteSetupStatus } from "../../routes/zapspot-site.
 import { HubSpotOAuthClient } from "./hubspot-oauth-client.js";
 
 // Keep in sync with config.auth.requiredScopes in the HubSpot app manifest.
-const pilotScopes = [
+const requiredScopes = [
   "oauth", "conversations.custom_channels.read", "conversations.custom_channels.write", "conversations.read",
   "crm.objects.owners.read", "crm.objects.contacts.read", "crm.objects.contacts.write",
   "crm.objects.leads.read", "crm.objects.deals.read", "crm.objects.companies.read",
@@ -20,32 +20,34 @@ export function buildSiteOnboarding(
   const permittedOrigin = redirect.protocol === "https:" ||
     (redirect.protocol === "http:" && redirect.hostname === "localhost" && env.NODE_ENV !== "production");
   if (!appId || !/^[1-9]\d*$/.test(appId) || !permittedOrigin ||
+      redirect.origin !== new URL(env.PUBLIC_BASE_URL).origin ||
       redirect.pathname !== "/oauth/callback" || redirect.search || redirect.hash || redirect.username || redirect.password) {
     throw new Error("ZapSpot onboarding requires a valid HubSpot app and OAuth callback");
   }
-  const allowedPortals = new Set(env.HUBSPOT_SITE_ALLOWED_PORTALS.split(",").filter(Boolean));
-  const openInstall = env.HUBSPOT_SITE_ALLOWED_PORTALS === "*";
-  const portalAllowed = (portalId: string) => openInstall || allowedPortals.has(portalId);
-  if (openInstall && !enqueueProvision) throw new Error("Open onboarding requires a provisioning queue");
-  if (!openInstall && !allowedPortals.size) throw new Error("Configure an allowed test portal for the ZapSpot onboarding");
+  const portalId = env.HUBSPOT_SITE_ALLOWED_PORTALS;
+  const adminPassword = env.ZAPSPOT_ADMIN_PASSWORD;
+  if (!/^[1-9]\d{0,18}$/.test(portalId) || !adminPassword || adminPassword.trim().length < 24) {
+    throw new Error("ZapSpot onboarding requires one configured portal and an administrator password");
+  }
+  const usesProvisioning = Boolean(enqueueProvision);
   // Granular replacement for the legacy `automation` scope (custom workflow actions and callbacks).
   const workflowScopes = ["workflows.all.read", "workflows.all.write", "workflows.all.delete",
     "workflows.all.publish", "workflows.all.trigger"];
-  const scopes = openInstall ? [...pilotScopes, "crm.schemas.contacts.write", "crm.schemas.companies.write",
-    "crm.schemas.deals.write", ...workflowScopes, "conversations.write"] : pilotScopes;
-  const optionalScopes = openInstall ? ["files.write", "files.read"]
+  const scopes = usesProvisioning ? [...requiredScopes, "crm.schemas.contacts.write", "crm.schemas.companies.write",
+    "crm.schemas.deals.write", ...workflowScopes, "conversations.write"] : requiredScopes;
+  const optionalScopes = usesProvisioning ? ["files.write", "files.read"]
     : env.ZAPSPOT_INBOX_AUDIO_MIRROR_FOLDER_ID ? ["files.write"] : undefined;
   const client = new HubSpotOAuthClient({
     clientId: env.HUBSPOT_CLIENT_ID, clientSecret: signingSecret, redirectUri, apiVersion: env.HUBSPOT_OAUTH_API_VERSION,
   });
 
   return {
-    clientId: env.HUBSPOT_CLIENT_ID, redirectUri, signingSecret, scopes,
+    adminPassword, portalId, clientId: env.HUBSPOT_CLIENT_ID, redirectUri, signingSecret, scopes,
     optionalScopes,
     async install(code) {
       const tokens = await client.exchangeCodeForTokens(code);
       const grantedScopes = tokens.scopes ?? [];
-      if (!tokens.portalId || !portalAllowed(tokens.portalId) ||
+      if (tokens.portalId !== portalId ||
           !tokens.accessToken || !tokens.refreshToken || !Number.isFinite(tokens.expiresInSeconds) ||
           tokens.expiresInSeconds <= 0 || !scopes.every(scope => grantedScopes.includes(scope))) {
         throw new Error("ZapSpot received an unexpected installation grant");
@@ -74,7 +76,7 @@ export function buildSiteOnboarding(
         );
         if (installed.rowCount !== 1) throw new Error("The new authorization would remove existing permissions");
         // Enqueue on the same connection so the OAuth grant and job commit together.
-        if (openInstall) await enqueueProvision?.(tenantId, db);
+        await enqueueProvision?.(tenantId, db);
         await db.query("commit");
         return tokens.portalId;
       } catch (error) {
@@ -84,7 +86,8 @@ export function buildSiteOnboarding(
         db.release();
       }
     },
-    retryProvision: openInstall && enqueueProvision ? async (portalId) => {
+    retryProvision: enqueueProvision ? async (requestedPortalId) => {
+      if (requestedPortalId !== portalId) return;
       const db = await pool.connect();
       try {
         const result = await db.query<{ id: string }>(
@@ -98,8 +101,8 @@ export function buildSiteOnboarding(
         db.release();
       }
     } : undefined,
-    async status(portalId) {
-      if (!portalAllowed(portalId)) return null;
+    async status(requestedPortalId) {
+      if (requestedPortalId !== portalId) return null;
       const result = await pool.query<SiteSetupStatus>(
         `select
            $3::boolean as "usesProvisioning",
@@ -118,10 +121,10 @@ export function buildSiteOnboarding(
            where tenant_id = t.id order by (status = 'active') desc, created_at desc, id limit 1
          ) w on true
          where t.hubspot_portal_id = $1 and t.hubspot_app_id = $2 and t.status = 'active'`,
-        [portalId, appId, openInstall],
+        [portalId, appId, usesProvisioning],
       );
       const state = result.rows[0];
-      return state ? (openInstall ? state : { whatsapp: state.whatsapp, inbox: state.inbox, reconnect: state.reconnect }) : null;
+      return state ? (usesProvisioning ? state : { whatsapp: state.whatsapp, inbox: state.inbox, reconnect: state.reconnect }) : null;
     },
   };
 }

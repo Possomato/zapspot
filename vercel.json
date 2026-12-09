@@ -16,11 +16,8 @@
     }
   },
   "rewrites": [
-    { "source": "/checkout/:path*", "destination": { "service": "backend" } },
     { "source": "/onboarding/:path*", "destination": { "service": "backend" } },
-    { "source": "/conta/:path*", "destination": { "service": "backend" } },
     { "source": "/oauth/:path*", "destination": { "service": "backend" } },
-    { "source": "/admin/:path*", "destination": { "service": "backend" } },
     { "source": "/webhooks/:path*", "destination": { "service": "backend" } },
     { "source": "/workflow-actions/:path*", "destination": { "service": "backend" } },
     { "source": "/crm/:path*", "destination": { "service": "backend" } },
@@ -31,7 +28,6 @@
     { "source": "/api/inbox/:path*", "destination": { "service": "backend" } },
     { "source": "/site/inbox.js", "destination": { "service": "backend" } },
     { "source": "/site/inbox.css", "destination": { "service": "backend" } },
-    { "source": "/site/whatsapp-signup.js", "destination": { "service": "backend" } },
     { "source": "/(.*)", "destination": { "service": "web" } }
   ]
 }

@@ -1,7 +1,12 @@
+import { getInstance } from "./instance";
 import { ProductPreview } from "./product-preview";
 import { Wordmark } from "./wordmark";
 
-export default function Home() {
+export const dynamic = "force-dynamic";
+
+export default async function Home() {
+  const { operatorName, webInboxEnabled } = await getInstance();
+
   return (
     <>
       <header className="top shell">
@@ -9,21 +14,23 @@ export default function Home() {
         <nav aria-label="Navegação principal">
           <a href="#produto">Produto</a><a href="#instalacao">Instalação</a>
         </nav>
-        <a className="text-link" href="/checkout">Ver assinatura</a>
+        {webInboxEnabled
+          ? <a className="text-link" href="/inbox">Abrir Inbox web</a>
+          : <span>Inbox web {webInboxEnabled === null ? "indisponível" : "desabilitado"}</span>}
       </header>
       <main>
         <section className="hero shell">
           <div className="hero-copy">
-            <p className="eyebrow">WHATSAPP PARA HUBSPOT</p>
+            <p className="eyebrow">INSTÂNCIA ZAPSPOT</p>
+            <p>{operatorName ? <>Operada por <strong>{operatorName}</strong></> : "Operador a configurar"}</p>
             <h1>O WhatsApp da sua equipe, dentro da <em>HubSpot.</em></h1>
             <p>Abra a conversa no registro, responda com texto ou mídia e acompanhe quem está esperando atendimento.</p>
-            <p><strong>R$ 199,00 por mês</strong> · plano único</p>
             <div className="install-prep">
               <strong>Antes de começar</strong>
               <p>Na HubSpot, conte com um super admin ou alguém com permissão para instalar aplicativos. Na Meta, tenha um administrador do portfólio empresarial e acesso ao número para receber o código de verificação.</p>
             </div>
             <div className="actions">
-              <a className="button" href="/onboarding">Iniciar instalação</a>
+              <a className="button" href="/onboarding">Configurar instância</a>
               <a className="text-link" href="#produto">Ver como funciona</a>
             </div>
           </div>
@@ -39,14 +46,13 @@ export default function Home() {
         </section>
         <section className="install shell" id="instalacao">
           <div><h2>Conecte sua conta</h2><p>Autorize a HubSpot, conecte seu número de WhatsApp e escolha o Inbox que receberá as mensagens.</p></div>
-          <a href="/onboarding" className="button">Iniciar instalação</a>
+          <a href="/onboarding" className="button">Configurar instância</a>
         </section>
       </main>
       <footer className="shell footer"><Wordmark /><div className="actions">
         <a className="text-link" href="/ajuda/suporte">Ajuda</a>
-        <a className="text-link" href="/conta">Minha conta</a>
-        <a className="text-link" href="/privacidade">Privacidade</a>
-        <a className="text-link" href="/termos">Termos</a>
+        <a className="text-link" href="/privacidade">Dados da instância</a>
+        <a className="text-link" href="/termos">Operação</a>
       </div></footer>
     </>
   );

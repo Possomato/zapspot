@@ -1,6 +1,5 @@
 import type { createSiteInbox } from "./application/connect-channel-account.js";
 import { registerWebInbox, type WebInboxDeps } from "./routes/web-inbox.js";
-import type { SiteBilling } from "./routes/site-billing.js";
 import { registerZapSpotSite, type SiteOnboarding, type SiteWhatsApp } from "./routes/zapspot-site.js";
 import { registerWorkflowSendTemplate, type WorkflowTemplateRoutes } from "./routes/workflow-send-template.js";
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from "fastify";
@@ -27,7 +26,7 @@ export interface BuildAppDeps {
   siteOnboarding?: SiteOnboarding;
   siteWhatsApp?: SiteWhatsApp;
   siteInbox?: ReturnType<typeof createSiteInbox>;
-  siteBilling?: SiteBilling;
+  siteOperatorName?: string;
   webInbox?: WebInboxDeps;
   workflowTemplates?: WorkflowTemplateRoutes;
   contactWhatsAppCard?: ContactWhatsAppCardDeps;
@@ -39,7 +38,9 @@ export function buildApp(deps: BuildAppDeps): FastifyInstance {
 
   registerRawBodyCapture(app);
   registerHealthRoute(app, deps.healthChecks);
-  registerZapSpotSite(app, deps.siteOnboarding, deps.siteBilling, deps.siteWhatsApp, deps.siteInbox);
+  registerZapSpotSite(app, deps.siteOnboarding, deps.siteWhatsApp, deps.siteInbox, {
+    operatorName: deps.siteOperatorName, webInboxEnabled: Boolean(deps.webInbox),
+  });
   if (deps.webInbox) registerWebInbox(app, deps.webInbox);
   if (deps.workflowTemplates) registerWorkflowSendTemplate(app, deps.workflowTemplates);
   if (deps.contactWhatsAppCard) registerContactWhatsAppCard(app, deps.contactWhatsAppCard);

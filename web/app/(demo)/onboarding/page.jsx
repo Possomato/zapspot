@@ -1,15 +1,11 @@
-export const metadata = { title: "Instalação" };
+export const metadata = { title: "Assistente desabilitado" };
 
-export default function Onboarding() {
+export default function SetupUnavailable() {
   return (
     <>
-      <h1>Instale o ZapSpot</h1>
-      <p>Veja como a HubSpot e o WhatsApp são conectados ao ZapSpot.</p>
-      <ol className="steps">
-        <li><strong>HubSpot</strong><span>Escolha sua conta e autorize o aplicativo.</span></li>
-        <li><strong>WhatsApp</strong><span>Conecte seu número e faça um teste de atendimento.</span></li>
-      </ol>
-      <a className="button" href="/onboarding/demo">Simular instalação</a>
+      <h1>Assistente desabilitado</h1>
+      <p>A demonstração usa dados de exemplo. Para conectar uma conta, configure o assistente na sua instância.</p>
+      <a className="text-link" href="/ajuda/instalacao">Consultar o guia de instalação</a>
     </>
   );
 }

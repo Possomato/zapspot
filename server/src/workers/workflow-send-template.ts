@@ -19,7 +19,6 @@ export class WorkflowSendTemplate {
   constructor(private readonly config: {
     portalId: string; appId: string; pool: Pool; boss: PgBoss; tokens: HubSpotTokenStore;
     automationVersion: string; clientFor: (encryptedToken: string) => WhatsAppWorkflowTemplates;
-    billingAllowed?: (tenantId: string) => Promise<boolean>;
     textClientFor: (encryptedToken: string) => Pick<MetaClient, "sendTextMessage">;
   }) {}
 
@@ -37,7 +36,7 @@ export class WorkflowSendTemplate {
 
   options: WorkflowTemplateRoutes["options"] = async (portalId, query, after) => {
     const channel = await this.channel(portalId);
-    if (!channel || (this.config.billingAllowed && !await this.config.billingAllowed(channel.tenant_id))) return { options: [], searchable: true };
+    if (!channel) return { options: [], searchable: true };
     const page = await this.config.clientFor(channel.access_token_enc).page(channel.waba_id, query, after);
     return {
       options: page.templates.map(template => ({
@@ -60,8 +59,7 @@ export class WorkflowSendTemplate {
   async run(execution: WorkflowSendExecution) {
     const channel = await this.channel(execution.origin.portalId);
     if (!channel) throw new Error("Workflow channel unavailable");
-    const outcome = this.config.billingAllowed && !await this.config.billingAllowed(channel.tenant_id)
-      ? ignored("subscription_inactive") : await this.send(execution, channel);
+    const outcome = await this.send(execution, channel);
     const token = await this.config.tokens.getValidAccessToken(channel.tenant_id);
     const callback = await fetch(
       `https://api.hubapi.com/automation/actions/callbacks/${this.config.automationVersion}/${encodeURIComponent(execution.callbackId)}/complete`,

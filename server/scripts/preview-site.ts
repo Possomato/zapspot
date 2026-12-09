@@ -20,10 +20,10 @@ if (testingOAuth) {
   app.addHook("onClose", async () => { await pool.end(); });
   const onboarding = buildSiteOnboarding(env, pool);
   if (!onboarding) throw new Error("Enable the HubSpot onboarding for a single test portal first.");
-  registerZapSpotSite(app, onboarding);
+  registerZapSpotSite(app, onboarding, undefined, undefined, { operatorName: env.ZAPSPOT_OPERATOR_NAME });
   port = Number(redirect.port);
 } else {
-  registerZapSpotSite(app);
+  registerZapSpotSite(app, undefined, undefined, undefined, { webInboxEnabled: inbox });
   if (inbox) {
     port = 4174;
     registerInboxPreview(app, port);

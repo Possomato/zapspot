@@ -1,8 +1,6 @@
 import { buildWebInbox } from "./adapters/db/postgres-web-inbox.js";
 import Fastify, { type FastifyBaseLogger } from "fastify";
 import { registerHealthRoute } from "./routes/health.js";
-import { StripeBilling } from "./adapters/billing/stripe-billing.js";
-import { PostgresSiteBilling } from "./adapters/db/postgres-site-billing.js";
 import { buildSiteOnboarding } from "./adapters/hubspot/site-onboarding.js";
 import { WorkflowSendTemplate } from "./workers/workflow-send-template.js";
 import type { WorkflowSendExecution } from "./routes/workflow-send-template.js";
@@ -34,7 +32,7 @@ import { decrypt } from "./crypto/aes-gcm.js";
 import { ContactCardOwners } from "./adapters/hubspot/contact-card-owners.js";
 import type { ContactWhatsAppCardDeps } from "./routes/contact-whatsapp-card.js";
 import { FakeMetaClient } from "./adapters/meta/fake-meta-client.js";
-import { MetaEmbeddedSignup } from "./adapters/meta/meta-embedded-signup.js";
+import { MetaDirectSetup } from "./adapters/meta/meta-direct-setup.js";
 import { MetaPhoneRegistration } from "./adapters/meta/meta-phone-registration.js";
 import { createConnectWhatsApp } from "./application/connect-whatsapp.js";
 import { RealMetaClient } from "./adapters/meta/real-meta-client.js";
@@ -89,7 +87,6 @@ function buildHubSpotClient(env: Env, tokenStore: PostgresHubSpotTokenStore): Hu
 
 function buildContactWhatsAppCard(
   env: Env, pool: Pool, tokens: PostgresHubSpotTokenStore, media?: PostgresCardMedia,
-  billingAllowed?: (tenantId: string) => Promise<boolean>,
 ): ContactWhatsAppCardDeps | undefined {
   if (env.HUBSPOT_CONTACT_CARD_ENABLED === "false") return undefined;
   const appId = env.HUBSPOT_APP_ID;
@@ -116,7 +113,7 @@ function buildContactWhatsAppCard(
     managers: new Set(env.HUBSPOT_CONTACT_CARD_MANAGERS.split(",").filter(Boolean)),
     resolveContact: async (identity, contactId) => {
       const tenantId = await history.findTenant(identity.portalId, identity.appId);
-      if (!tenantId || (billingAllowed && !await billingAllowed(tenantId))) return null;
+      if (!tenantId) return null;
       const contact = await owners.readContact(tenantId, contactId);
       return contact ? { tenantId, ...contact } : null;
     },
@@ -161,28 +158,16 @@ async function main(): Promise<void> {
       db: { executeSql: (sql, values) => db.query(sql, values) },
     });
   });
-  const origin = new URL(env.PUBLIC_BASE_URL).origin;
-  const siteWhatsApp = siteOnboarding && env.HUBSPOT_APP_ID && env.META_CLIENT_MODE === "real" &&
-    env.META_APP_ID && env.META_EMBEDDED_SIGNUP_CONFIG_ID && new URL(siteOnboarding.redirectUri).origin === origin
+  const siteWhatsApp = siteOnboarding && env.HUBSPOT_APP_ID && env.META_CLIENT_MODE === "real" && env.META_APP_ID
     ? {
-      appId: env.META_APP_ID, configId: env.META_EMBEDDED_SIGNUP_CONFIG_ID, graphVersion: env.META_GRAPH_API_VERSION,
       connect: createConnectWhatsApp({
         pool, appId: env.HUBSPOT_APP_ID, encryptionKey: env.ENCRYPTION_KEY,
-        signup: new MetaEmbeddedSignup({ appId: env.META_APP_ID, appSecret: env.META_APP_SECRET,
+        meta: new MetaDirectSetup({ appId: env.META_APP_ID, appSecret: env.META_APP_SECRET,
           apiVersion: env.META_GRAPH_API_VERSION }),
         register: (phoneId, pin, accessToken) =>
           new MetaPhoneRegistration({ apiVersion: env.META_GRAPH_API_VERSION, accessToken }).register(phoneId, pin),
       }),
     } : undefined;
-  const billing = env.ZAPSPOT_BILLING_MODE === "stripe_test"
-    ? new PostgresSiteBilling(pool, env.HUBSPOT_APP_ID!, new StripeBilling({
-      key: env.STRIPE_SECRET_KEY, version: env.STRIPE_API_VERSION, origin, price: env.STRIPE_PRICE_ID,
-    }))
-    : undefined;
-  if (billing && (!siteOnboarding || new URL(siteOnboarding.redirectUri).origin !== origin)) {
-    throw new Error("Stripe test billing requires pilot OAuth on the same origin");
-  }
-  const billingAllowed = billing?.allowed.bind(billing);
   const hubSpotClient = buildHubSpotClient(env, tokens);
   const siteInbox = siteOnboarding && env.HUBSPOT_APP_ID && env.HUBSPOT_CONVERSATIONS_API_VERSION &&
     hubSpotClient instanceof RealHubSpotClient ? createSiteInbox({
@@ -220,20 +205,20 @@ async function main(): Promise<void> {
   const outboundMirror = hubSpotClient instanceof RealHubSpotClient
     ? new HubSpotOutboundMirror(pool, hubSpotClient, reopenThread, uploadForTenant) : undefined;
   const media = env.WHATSAPP_MEDIA_ENABLED === "true" && env.META_CLIENT_MODE === "real"
-    ? new PostgresCardMedia(pool, boss, encryptedToken => metaClientFromToken(env, pool, encryptedToken), billingAllowed)
+    ? new PostgresCardMedia(pool, boss, encryptedToken => metaClientFromToken(env, pool, encryptedToken))
     : undefined;
   const workflow = env.HUBSPOT_WORKFLOW_TEMPLATE_PILOT_PORTAL && env.HUBSPOT_APP_ID &&
     env.HUBSPOT_CLIENT_MODE === "real" && env.META_CLIENT_MODE === "real"
     ? new WorkflowSendTemplate({
       portalId: env.HUBSPOT_WORKFLOW_TEMPLATE_PILOT_PORTAL, appId: env.HUBSPOT_APP_ID, pool, boss, tokens,
-      automationVersion: env.HUBSPOT_AUTOMATION_API_VERSION, billingAllowed,
+      automationVersion: env.HUBSPOT_AUTOMATION_API_VERSION,
       clientFor: encrypted => new WhatsAppWorkflowTemplates(env.META_GRAPH_API_VERSION,
         decrypt(encrypted, env.ENCRYPTION_KEY), undefined, suspendMetaConnection(pool, encrypted)),
       textClientFor: encrypted => metaClientFromToken(env, pool, encrypted, 7000),
     }) : undefined;
 
-  const card = buildContactWhatsAppCard(env, pool, tokens, media, billingAllowed);
-  const webInbox = buildWebInbox(env, pool, tokens, card, billingAllowed);
+  const card = buildContactWhatsAppCard(env, pool, tokens, media);
+  const webInbox = buildWebInbox(env, pool, tokens, card);
   const app = workerOnly ? Fastify({ loggerInstance: logger }) : buildApp({
     logger,
     healthChecks,
@@ -251,11 +236,7 @@ async function main(): Promise<void> {
     siteOnboarding,
     siteWhatsApp,
     siteInbox,
-    siteBilling: billing && {
-      origin, adminPassword: env.ZAPSPOT_BILLING_ADMIN_PASSWORD, webhookSecret: env.STRIPE_WEBHOOK_SECRET,
-      checkout: billing.checkout.bind(billing), customerPortal: billing.customerPortal.bind(billing),
-      summary: billing.summary.bind(billing), dashboard: billing.dashboard.bind(billing), sync: billing.sync.bind(billing),
-    },
+    siteOperatorName: env.ZAPSPOT_OPERATOR_NAME,
     workflowTemplates: workflow && { origin: new URL(env.PUBLIC_BASE_URL).origin, secret: env.HUBSPOT_CLIENT_SECRET,
       options: workflow.options, enqueue: workflow.enqueue },
   });
@@ -292,7 +273,7 @@ async function main(): Promise<void> {
       running = (async () => {
         if (!portalId || !contactId || !env.HUBSPOT_APP_ID) return;
         const tenantId = await history.findTenant(portalId, env.HUBSPOT_APP_ID);
-        if (!tenantId || (billingAllowed && !await billingAllowed(tenantId))) return;
+        if (!tenantId) return;
         await syncZapspotContactProperties({
           pool, tenantId, contactId, token: await tokens.getValidAccessToken(tenantId),
           version: env.HUBSPOT_CRM_API_VERSION,
@@ -322,7 +303,7 @@ async function main(): Promise<void> {
         if (portalId && contactId && portalId !== webInbox?.portalId) pendingScopes.push({ portal: portalId, contact: contactId });
         for (const scope of pendingScopes) {
           const tenantId = await history.findTenant(scope.portal, appId);
-          if (!tenantId || (billingAllowed && !await billingAllowed(tenantId))) continue;
+          if (!tenantId) continue;
           for (let count = 0; count < 10 && !closed; count++) {
             if (!await publish(tenantId, scope.contact)) break;
           }
@@ -362,7 +343,7 @@ async function main(): Promise<void> {
   );
 
   const sharedWorkerDeps = {
-    channelRouting: new PostgresChannelRoutingDirectory(pool, billingAllowed),
+    channelRouting: new PostgresChannelRoutingDirectory(pool),
     contacts: new PostgresContactRepository(pool),
     conversations: new PostgresConversationRepository(pool),
     messages: new PostgresMessageRepository(pool),

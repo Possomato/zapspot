@@ -6,9 +6,9 @@ export default {
     if (!backendOrigin) return [];
     const url = new URL(backendOrigin);
     const paths = [
-      "/checkout/:path*", "/conta/:path*", "/onboarding/:path*", "/oauth/:path*",
-      "/admin/:path*", "/webhooks/:path*", "/workflow-actions/:path*", "/crm/:path*", "/health",
-      "/ready", "/health/sync", "/inbox", "/api/inbox/:path*", "/site/inbox.js", "/site/inbox.css", "/site/whatsapp-signup.js",
+      "/onboarding/:path*", "/oauth/:path*",
+      "/webhooks/:path*", "/workflow-actions/:path*", "/crm/:path*", "/health",
+      "/ready", "/health/sync", "/inbox", "/api/inbox/:path*", "/site/inbox.js", "/site/inbox.css",
     ];
     return {
       beforeFiles: paths.map(source => ({ source, destination: url.origin + source })),

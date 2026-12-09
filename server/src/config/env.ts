@@ -24,7 +24,6 @@ const envSchema = z.object({
   HUBSPOT_CRM_API_VERSION: z.string().min(1),
 
   META_APP_ID: z.string().regex(/^(?:[1-9]\d{0,29})?$/).default(""),
-  META_EMBEDDED_SIGNUP_CONFIG_ID: z.string().regex(/^(?:[1-9]\d{0,29})?$/).default(""),
   META_APP_SECRET: z.string().min(1),
   META_WEBHOOK_VERIFY_TOKEN: z.string().min(1),
 
@@ -32,17 +31,13 @@ const envSchema = z.object({
   HUBSPOT_CLIENT_SECRET: z.string().min(1),
   HUBSPOT_OAUTH_REDIRECT_URI: z.string().min(1),
   HUBSPOT_SITE_ONBOARDING_ENABLED: z.enum(["true", "false"]).default("false"),
-  HUBSPOT_SITE_ALLOWED_PORTALS: z.string().regex(/^(?:\*|[1-9]\d*(?:,[1-9]\d*)*)?$/).default(""),
+  HUBSPOT_SITE_ALLOWED_PORTALS: z.string().regex(/^(?:[1-9]\d{0,18})?$/).default(""),
+  ZAPSPOT_ADMIN_PASSWORD: z.string().default(""),
+  ZAPSPOT_OPERATOR_NAME: z.string().trim().max(200).default(""),
   ZAPSPOT_INBOX_PORTAL: z.string().regex(/^(?:[1-9]\d{0,18})?$/).default(""),
   ZAPSPOT_INBOX_USERS: z.string().regex(/^(?:[1-9]\d{0,18}:[a-f0-9]{64}(?:,[1-9]\d{0,18}:[a-f0-9]{64})*)?$/).default(""),
   ZAPSPOT_INBOX_AUDIO_MIRROR_PORTAL: z.string().regex(/^(?:[1-9]\d{0,18})?$/).default(""),
   ZAPSPOT_INBOX_AUDIO_MIRROR_FOLDER_ID: z.string().regex(/^(?:[1-9]\d{0,18})?$/).default(""),
-  ZAPSPOT_BILLING_MODE: z.enum(["off", "stripe_test"]).default("off"),
-  STRIPE_SECRET_KEY: z.string().default(""),
-  STRIPE_WEBHOOK_SECRET: z.string().default(""),
-  STRIPE_PRICE_ID: z.string().default(""),
-  STRIPE_API_VERSION: z.string().default("2026-11-18.endive"),
-  ZAPSPOT_BILLING_ADMIN_PASSWORD: z.string().default(""),
   HUBSPOT_APP_ID: z.string().optional(),
   HUBSPOT_OUTBOUND_MIRROR_CONTACT: z.string().regex(/^(?:[1-9]\d*:[1-9]\d*)?$/).default(""),
   HUBSPOT_REOPEN_THREAD_CONTACT: z.string().regex(/^(?:[1-9]\d*:[1-9]\d*)?$/).default(""),
@@ -79,15 +74,16 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     throw new Error(`Invalid environment configuration: ${details}`);
   }
   const env = result.data;
-  if (env.ZAPSPOT_BILLING_MODE === "stripe_test" && (
-    !/^sk_test_[A-Za-z0-9]+$/.test(env.STRIPE_SECRET_KEY) ||
-    !/^whsec_[A-Za-z0-9]+$/.test(env.STRIPE_WEBHOOK_SECRET) ||
-    !/^price_[A-Za-z0-9]+$/.test(env.STRIPE_PRICE_ID) ||
-    env.ZAPSPOT_BILLING_ADMIN_PASSWORD.length < 24 ||
-    env.HUBSPOT_SITE_ONBOARDING_ENABLED !== "true" || !env.HUBSPOT_SITE_ALLOWED_PORTALS ||
-    !env.HUBSPOT_APP_ID
-  )) {
-    throw new Error("Stripe test billing requires test credentials, a price, an admin password and pilot OAuth");
+  if (env.HUBSPOT_SITE_ONBOARDING_ENABLED === "true") {
+    if (env.ZAPSPOT_ADMIN_PASSWORD.trim().length < 24) {
+      throw new Error("ZAPSPOT_ADMIN_PASSWORD must have at least 24 characters when onboarding is enabled");
+    }
+    if (!env.HUBSPOT_SITE_ALLOWED_PORTALS) {
+      throw new Error("HUBSPOT_SITE_ALLOWED_PORTALS must identify one portal when onboarding is enabled");
+    }
+    if (env.ZAPSPOT_INBOX_PORTAL && env.ZAPSPOT_INBOX_PORTAL !== env.HUBSPOT_SITE_ALLOWED_PORTALS) {
+      throw new Error("ZAPSPOT_INBOX_PORTAL must match the onboarding portal");
+    }
   }
   return env;
 }

@@ -12,7 +12,6 @@ export class PostgresCardMedia {
     private readonly pool: Pool,
     private readonly boss: PgBoss,
     private readonly metaFor: (encryptedToken: string) => Pick<RealMetaClient, "uploadMedia" | "sendMediaMessage">,
-    private readonly billingAllowed?: (tenantId: string) => Promise<boolean>,
   ) {}
 
   async stage(scope: CardUploadScope, bytes: Buffer, name: string, recording = false): Promise<boolean> {
@@ -168,7 +167,6 @@ export class PostgresCardMedia {
          where m.id=$1 and w.status='active' and v.window_open_until>now()`, [id]);
       const row = result.rows[0];
       if (!row || !/^\+[1-9]\d{5,14}$/.test(row.phone_e164)) throw new Error("Media destination unavailable");
-      if (this.billingAllowed && !await this.billingAllowed(row.tenant_id)) throw new Error("Subscription inactive");
       const meta = this.metaFor(row.access_token_enc);
       const mediaId = await meta.uploadMedia({
         phoneNumberId: row.phone_number_id, filename: row.filename,
@@ -183,7 +181,6 @@ export class PostgresCardMedia {
          where m.id=$1 and v.window_open_until>now() and w.status='active' and w.access_token_enc=$2`, [id, row.access_token_enc],
       );
       if (!window.rowCount) throw new Error("Media reply is no longer available");
-      if (this.billingAllowed && !await this.billingAllowed(row.tenant_id)) throw new Error("Subscription inactive");
       ({ wamid } = await meta.sendMediaMessage({
         phoneNumberId: row.phone_number_id, to: row.phone_e164, mediaId, type: row.kind,
         caption: row.caption || undefined, filename: row.filename,

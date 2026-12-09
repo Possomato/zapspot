@@ -1,11 +1,12 @@
 import { randomInt } from "node:crypto";
 import type { Pool } from "pg";
-import type { MetaEmbeddedSignup } from "../adapters/meta/meta-embedded-signup.js";
+import type { MetaDirectSetup } from "../adapters/meta/meta-direct-setup.js";
 import { decrypt, encrypt } from "../crypto/aes-gcm.js";
 import { normalizeCrmPhone } from "../domain/phone.js";
 
-export interface WhatsAppSignup {
-  code: string;
+export interface WhatsAppCredentials {
+  token: string;
+  pin?: string;
   wabaId: string;
   phoneNumberId: string;
   businessId: string;
@@ -15,10 +16,10 @@ export function createConnectWhatsApp(deps: {
   pool: Pool;
   appId: string;
   encryptionKey: string;
-  signup: Pick<MetaEmbeddedSignup, "exchangeCode" | "findPhone" | "subscribeApp">;
+  meta: Pick<MetaDirectSetup, "verify" | "subscribeApp">;
   register: (phoneNumberId: string, pin: string, token: string) => Promise<void>;
 }) {
-  return async (portalId: string, input: WhatsAppSignup): Promise<"connected" | "phone_in_use" | "number_already_connected" | "no_installation"> => {
+  return async (portalId: string, input: WhatsAppCredentials): Promise<"connected" | "phone_in_use" | "number_already_connected" | "no_installation"> => {
     const db = await deps.pool.connect();
     const acquiredLocks: string[] = [];
     try {
@@ -49,14 +50,14 @@ export function createConnectWhatsApp(deps: {
         const another = await db.query("select 1 from meta_waba_connections where tenant_id = $1 limit 1", [tenant.id]);
         if (another.rowCount) return "number_already_connected";
       }
-      const token = await deps.signup.exchangeCode(input.code);
-      const display = normalizeCrmPhone(await deps.signup.findPhone(input.wabaId, input.phoneNumberId, token));
+      const { token } = input;
+      const display = normalizeCrmPhone(await deps.meta.verify(input));
       if (!display) throw new Error("The Meta account does not include a valid phone number");
 
       const encryptedToken = encrypt(token, deps.encryptionKey);
       let pin: string | undefined;
       if (!current) {
-        pin = randomInt(0, 1_000_000).toString().padStart(6, "0");
+        pin = input.pin ?? randomInt(0, 1_000_000).toString().padStart(6, "0");
         const reserve = await db.query(
           `insert into meta_waba_connections
              (tenant_id, waba_id, business_id, phone_number_id, display_phone_number, access_token_enc,
@@ -69,10 +70,14 @@ export function createConnectWhatsApp(deps: {
         if (!reserve.rowCount) return "phone_in_use";
       } else if (current.registration_pending) {
         if (!current.two_step_pin_enc) throw new Error("Pending registration is missing its PIN");
-        pin = decrypt(current.two_step_pin_enc, deps.encryptionKey);
+        pin = input.pin ?? decrypt(current.two_step_pin_enc, deps.encryptionKey);
+        if (input.pin) {
+          await db.query("update meta_waba_connections set two_step_pin_enc = $2 where phone_number_id = $1",
+            [input.phoneNumberId, encrypt(pin, deps.encryptionKey)]);
+        }
       }
 
-      await deps.signup.subscribeApp(input.wabaId, token);
+      await deps.meta.subscribeApp(input.wabaId, token);
       if (pin) await deps.register(input.phoneNumberId, pin, token);
       const result = await db.query(
         `update meta_waba_connections w set display_phone_number = $3, access_token_enc = $4,
