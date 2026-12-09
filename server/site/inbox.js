@@ -49,104 +49,306 @@ let request;
 const drafts = new Map();
 
 let demoSession = false;
-let crmSignature = "";
+let crmSaving = false;
 
-const demoRecords = {
-  "101": { phone: "+55 11 90000-0101", email: "marina@example.com", owner: "Ana Ribeiro", lifecycle: "Oportunidade",
-    deal: { name: "Consultoria de documentação", stage: "Proposta enviada", pipeline: "Comercial", amount: "R$ 2.400,00", close: "18/12/2026" },
-    lead: { name: "Marina Costa · WhatsApp", stage: "Qualificado", source: "WhatsApp" },
-    company: { name: "Costa Consultoria", domain: "costa.example.com" } },
-  "102": { phone: "+55 11 90000-0102", email: "bruno@example.com", owner: "Ana Ribeiro", lifecycle: "Lead",
-    lead: { name: "Bruno Almeida · WhatsApp", stage: "Em contato", source: "WhatsApp" } },
-  "103": { phone: "+55 11 90000-0103", email: "camila@example.com", owner: "Ana Ribeiro", lifecycle: "Cliente",
-    deal: { name: "Análise documental", stage: "Fechado ganho", pipeline: "Comercial", amount: "R$ 1.200,00", close: "02/12/2026" } },
-  "104": { phone: "+55 11 90000-0104", email: "diego@example.com", owner: "Ana Ribeiro", lifecycle: "Lead",
-    lead: { name: "Diego Martins · WhatsApp", stage: "Novo", source: "Formulário" } },
-};
-
+const crmTitles = { contacts: "Contato", deals: "Negócios", leads: "Leads", companies: "Empresa" };
 const recordQuery = new URLSearchParams(location.search);
-const recordType = recordQuery.get("registro");
+const recordParam = recordQuery.get("registro");
+const recordType = new Map([["contato", "contacts"], ["negocio", "deals"], ["lead", "leads"], ["empresa", "companies"]])
+  .get(recordParam) || recordParam;
 const recordContact = recordQuery.get("contato");
 
 function crmProperties(fields) {
   const properties = node("dl", "", "crm-properties");
-  for (const [label, value, badge] of fields) {
+  for (const field of fields) {
     const item = node("div");
     const detail = node("dd");
-    detail.append(node("span", value || "—", badge && value ? "crm-status" : undefined));
-    item.append(node("dt", label), detail);
+    detail.append(node("span", field.display || "—", field.role === "stage" && field.display ? "crm-status" : undefined));
+    item.append(node("dt", field.label), detail);
     properties.append(item);
   }
   return properties;
 }
 
-function crmCard(record, href) {
-  const card = node("details", "", "crm-card");
-  card.open = Boolean(record.name);
-  const header = node("summary");
-  header.append(node("span", record.title), node("span", "", "crm-chevron"));
-  card.append(header);
-  const content = node("div", "", "crm-card-content");
-  if (record.name) {
-    const title = node("h3");
-    if (href) {
-      const link = node("a", record.name, "crm-record-link");
-      link.href = href;
-      link.target = "_blank";
-      link.rel = "noopener";
-      title.append(link);
-    } else title.textContent = record.name;
-    content.append(title, crmProperties(record.fields));
-  } else {
-    content.append(node("p", record.empty, "crm-empty"));
+function crmButton(text, click, className = "quiet") {
+  const button = node("button", text, className);
+  button.type = "button";
+  button.addEventListener("click", click);
+  return button;
+}
+
+function crmRecord(type, record) {
+  const article = node("article", "", "crm-item");
+  const title = node("h3");
+  const href = demoSession
+    ? "/inbox?" + new URLSearchParams({ registro: type, contato: selected, id: record.id })
+    : record.crmUrl;
+  if (href) {
+    const link = node("a", record.name || "#" + record.id, "crm-record-link");
+    link.href = href;
+    link.target = "_blank";
+    link.rel = "noopener";
+    title.append(link);
+  } else title.textContent = record.name || "#" + record.id;
+  const properties = crmProperties(record.fields);
+  article.append(title, properties);
+  if (record.fields.some((field) => field.editable)) {
+    const edit = crmButton("Editar", () => {
+      if (crmSaving) return;
+      const editor = crmEditor(type, record, () => {
+        editor.replaceWith(properties, edit);
+        edit.focus();
+      });
+      properties.before(editor);
+      properties.remove();
+      edit.remove();
+      editor.querySelector("input, select")?.focus();
+    });
+    article.append(edit);
   }
-  card.append(content);
+  return article;
+}
+
+function crmEditor(type, record, close) {
+  const form = node("form", "", "crm-form");
+  const controls = new Map();
+  const pipeline = record.fields.find((field) => field.role === "pipeline");
+  for (const field of record.fields) {
+    if (!field.editable) {
+      form.append(crmProperties([field]));
+      continue;
+    }
+    const label = node("label", field.label + (field.input === "datetime" ? " (UTC)" : ""));
+    const control = node(field.input === "select" ? "select" : "input");
+    if (field.input !== "select") {
+      control.type = field.input === "datetime" ? "datetime-local" : field.input;
+      if (field.input === "number") control.step = "any";
+      if (field.input === "date" || field.input === "datetime") {
+        const parsed = parseCrmDate(field.value);
+        control.value = parsed
+          ? parsed.toISOString().slice(0, field.input === "date" ? 10 : 19) : "";
+        if (field.input === "datetime") control.step = "1";
+      } else control.value = field.value ?? "";
+    }
+    label.append(control);
+    form.append(label);
+    controls.set(field.key, { field, control, originalInput: control.value });
+  }
+  function fillOptions(field, control, initial) {
+    const pipelineValue = controls.get(pipeline?.key)?.control.value ?? pipeline?.value;
+    const choices = field.options.filter((choice) => field.role !== "stage" || choice.pipeline === pipelineValue);
+    const currentValue = initial ? field.value ?? "" : control.value;
+    const options = choices.map(({ value, label }) => new Option(label, value));
+    if (field.role) {
+      const currentIsValid = choices.some(({ value }) => value === currentValue);
+      if (!currentIsValid) {
+        const current = new Option(initial && field.display ? field.display : "Selecione", currentValue && initial ? currentValue : "");
+        current.disabled = true;
+        options.unshift(current);
+      }
+    } else {
+      const choice = new Option("—", "");
+      if (field.key === "lifecyclestage" && field.value) choice.disabled = true;
+      options.unshift(choice);
+      if (field.value && !choices.some(({ value }) => value === field.value)) {
+        options.push(new Option(field.display || field.value, field.value));
+      }
+    }
+    control.replaceChildren(...options);
+    control.value = options.some(({ value }) => value === currentValue) ? currentValue : "";
+  }
+  for (const entry of controls.values()) {
+    if (entry.field.input === "select") fillOptions(entry.field, entry.control, true);
+    entry.originalInput = entry.control.value;
+  }
+  const stage = [...controls.values()].find(({ field }) => field.role === "stage");
+  controls.get(pipeline?.key)?.control.addEventListener("change", () => {
+    if (stage) fillOptions(stage.field, stage.control, false);
+  });
+
+  const actions = node("div", "", "crm-actions");
+  const submit = node("button", "Salvar");
+  submit.type = "submit";
+  const cancel = crmButton("Cancelar", close);
+  actions.append(submit, cancel);
+  const feedback = node("p", "", "crm-feedback");
+  feedback.setAttribute("role", "status");
+  form.append(actions, feedback);
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (crmSaving || !selected) return;
+    const changes = {};
+    const original = {};
+    for (const { field, control, originalInput } of controls.values()) {
+      if (control.value === originalInput) continue;
+      changes[field.key] = field.input === "datetime" && control.value
+        ? new Date(control.value + "Z").toISOString() : control.value;
+      original[field.key] = field.value;
+    }
+    if (!Object.keys(changes).length) {
+      feedback.textContent = "Nenhuma alteração para salvar.";
+      return;
+    }
+    const id = selected;
+    const epoch = threadEpoch;
+    setCrmSaving(true);
+    for (const { control } of controls.values()) control.disabled = true;
+    submit.disabled = true;
+    cancel.disabled = true;
+    form.setAttribute("aria-busy", "true");
+    feedback.textContent = "Salvando…";
+    try {
+      await api(endpoint(id) + "/crm/" + type + "/" + encodeURIComponent(record.id), "PATCH", { changes, original });
+      if (epoch !== threadEpoch) return;
+      await loadCrm("Alterações salvas.");
+    } catch (error) {
+      if (epoch !== threadEpoch) return;
+      if (error.code === 401) { signedOut(); return; }
+      feedback.textContent = {
+        crm_conflict: "Este registro mudou na HubSpot. Recarregue os dados antes de editar de novo.",
+        invalid_property: "Confira se os valores e a etapa são permitidos para este registro.",
+        lifecycle_forward_only: "O ciclo de vida só pode avançar no Inbox.",
+        crm_scope_unavailable: "A edição exige permissão na HubSpot. Consulte o administrador da instalação.",
+        crm_rejected: "A HubSpot recusou a alteração. Confira as regras e os valores do registro.",
+        not_found: "Este registro não está mais disponível nesta conversa.",
+        forbidden: "Você não tem mais acesso a esta conversa.",
+      }[error.label] || "Não foi possível confirmar o salvamento. Recarregue os dados antes de tentar novamente.";
+    } finally {
+      if (epoch === threadEpoch) {
+        setCrmSaving(false);
+        for (const { control } of controls.values()) control.disabled = false;
+        submit.disabled = false;
+        cancel.disabled = false;
+        form.removeAttribute("aria-busy");
+      }
+    }
+  });
+  return form;
+}
+
+function parseCrmDate(value) {
+  if (!value) return undefined;
+  const parsed = new Date(/^\d{11,}$/.test(value) ? Number(value) : value);
+  return Number.isNaN(parsed.getTime()) ? undefined : parsed;
+}
+
+function setCrmSaving(saving) {
+  crmSaving = saving;
+  byId("sign-out").disabled = saving;
+  byId("return").disabled = saving;
+  for (const row of byId("conversations").querySelectorAll("button")) row.disabled = saving;
+}
+
+function crmCard(type, group, open) {
+  const card = node("details", "", "crm-card");
+  card.dataset.crmType = type;
+  card.open = open ?? (group.records.length > 0 || group.state !== "ready");
+  const header = node("summary");
+  header.append(node("span", crmTitles[type]), node("span", "", "crm-chevron"));
+  const content = node("div", "", "crm-card-content");
+  const messages = {
+    unavailable: type === "leads" ? "Leads indisponíveis. Confira o plano e a autorização do app HubSpot."
+      : "Acesso indisponível. Confira a autorização do app HubSpot.",
+    error: "Não foi possível consultar estes registros.",
+  };
+  if (group.state !== "ready") content.append(node("p", messages[group.state], "crm-empty"));
+  else if (!group.records.length && !group.partial && !group.nextAfter) {
+    content.append(node("p", type === "contacts" ? "Contato indisponível." : "Nenhum registro associado.", "crm-empty"));
+  }
+  for (const record of group.records) content.append(crmRecord(type, record));
+  if (group.partial) content.append(node("p", "Alguns registros ou campos não puderam ser consultados.", "crm-empty"));
+  if (group.nextAfter) {
+    const more = crmButton("Carregar mais", async () => {
+      if (crmSaving || !selected) return;
+      const epoch = threadEpoch;
+      more.disabled = true;
+      const errorLine = node("p", "", "crm-feedback");
+      errorLine.setAttribute("role", "status");
+      content.querySelector(".crm-page-feedback")?.remove();
+      errorLine.classList.add("crm-page-feedback");
+      content.append(errorLine);
+      try {
+        const query = new URLSearchParams({ objectType: type, after: group.nextAfter });
+        const page = (await api(endpoint() + "/crm?" + query))[type];
+        if (epoch !== threadEpoch || !card.isConnected) return;
+        if (page.state !== "ready") throw new Error("CRM page unavailable");
+        const existingIds = new Set(group.records.map(({ id }) => id));
+        const additional = page.records.filter(({ id }) => !existingIds.has(id));
+        for (const record of additional) more.before(crmRecord(type, record));
+        if (page.partial && !group.partial) more.before(node("p", "Alguns registros ou campos não puderam ser consultados.", "crm-empty"));
+        group.records.push(...additional);
+        group.partial ||= page.partial;
+        if (page.nextAfter && page.nextAfter !== group.nextAfter) group.nextAfter = page.nextAfter;
+        else more.remove();
+        if (!group.nextAfter && !group.partial && !group.records.length) {
+          content.append(node("p", "Nenhum registro associado.", "crm-empty"));
+        }
+        errorLine.remove();
+      } catch (error) {
+        if (epoch !== threadEpoch || !card.isConnected) return;
+        if (error.code === 401) signedOut();
+        else errorLine.textContent = "Não foi possível carregar a próxima página.";
+      } finally {
+        more.disabled = false;
+      }
+    });
+    content.append(more);
+  }
+  card.append(header, content);
   return card;
 }
 
-function crmRecords(id, name, phone) {
-  const demo = demoSession && Object.hasOwn(demoRecords, id) ? demoRecords[id] : undefined;
-  const { deal, lead, company } = demo ?? {};
-  const unavailable = "Dados ainda não disponíveis no ZapSpot.";
-  return [
-    { type: "contato", title: "Contato", name, fields: [
-      ["Telefone", phone || demo?.phone], ["E-mail", demo?.email],
-      ["Proprietário", demo?.owner], ["Ciclo de vida", demo?.lifecycle, true],
-    ] },
-    { type: "negocio", title: "Negócios", name: deal?.name, detailsTitle: "Negócio", fields: [
-      ["Etapa", deal?.stage, true], ["Pipeline", deal?.pipeline], ["Valor", deal?.amount], ["Fechamento", deal?.close],
-    ], empty: demoSession ? "Nenhum negócio associado." : unavailable },
-    { type: "lead", title: "Leads", name: lead?.name, detailsTitle: "Lead",
-      fields: [["Etapa", lead?.stage, true], ["Origem", lead?.source]], empty: demoSession ? "Nenhum lead associado." : unavailable },
-    { type: "empresa", title: "Empresa", name: company?.name,
-      fields: [["Domínio", company?.domain]], empty: demoSession ? "Nenhuma empresa associada." : unavailable },
-  ];
-}
-
-function renderCrm(id, name, phone, contactUrl) {
-  const signature = JSON.stringify([id, name, phone, demoSession, contactUrl]);
-  if (signature === crmSignature) return;
-  crmSignature = signature;
-  show("crm-demo", demoSession);
-  byId("crm-records").replaceChildren(...crmRecords(id, name, phone).map((record) => {
-    const href = demoSession
-      ? "/inbox?" + new URLSearchParams({ registro: record.type, contato: id })
-      : record.type === "contato" ? contactUrl : undefined;
-    return crmCard(record, href);
-  }));
+async function loadCrm(success = "") {
+  if (!selected) return;
+  const epoch = threadEpoch;
+  const id = selected;
+  const panel = byId("crm-records");
+  const open = new Map([...panel.querySelectorAll("details")].map((card) => [card.dataset.crmType, card.open]));
+  panel.replaceChildren(node("p", "Carregando dados do CRM…", "crm-empty"));
+  try {
+    const groups = await api(endpoint(id) + "/crm");
+    if (epoch !== threadEpoch) return;
+    panel.replaceChildren();
+    if (success) {
+      const notice = node("p", success, "crm-feedback");
+      notice.setAttribute("role", "status");
+      panel.append(notice);
+    }
+    for (const type of Object.keys(crmTitles)) {
+      panel.append(crmCard(type, groups[type] || { state: "error", records: [] }, open.get(type)));
+    }
+  } catch (error) {
+    if (epoch !== threadEpoch) return;
+    if (error.code === 401) { signedOut(); return; }
+    panel.replaceChildren(node("p", success ? "Alterações salvas. Não foi possível recarregar os dados do CRM."
+      : "Não foi possível carregar os dados do CRM.", "crm-empty"));
+  } finally {
+    if (epoch === threadEpoch) {
+      panel.append(crmButton("Recarregar dados", () => { if (!crmSaving) void loadCrm(); }));
+    }
+  }
 }
 
 async function showDemoRecord() {
   show("record-page", true);
   copy("record-title", "Registro indisponível");
   byId("record-properties").replaceChildren();
-  if (!demoSession || !Object.hasOwn(demoRecords, recordContact)) return;
-  const data = await api(endpoint(recordContact));
-  const record = crmRecords(recordContact, data.contactName || "Contato", data.crmPhone)
-    .find((entry) => entry.type === recordType && entry.name);
+  if (!demoSession || !Object.hasOwn(crmTitles, recordType) || !recordContact) return;
+  const id = recordQuery.get("id");
+  const path = endpoint(recordContact) + "/crm";
+  let group = (await api(path))[recordType];
+  const seen = new Set();
+  let record = id ? group?.records.find((item) => item.id === id) : group?.records[0];
+  while (!record && group?.nextAfter && !seen.has(group.nextAfter) && authenticated) {
+    seen.add(group.nextAfter);
+    const query = new URLSearchParams({ objectType: recordType, after: group.nextAfter });
+    group = (await api(path + "?" + query))[recordType];
+    record = group?.records.find((item) => item.id === id);
+  }
+  if (!authenticated) return;
   if (!record) return;
   document.title = record.name + " · ZapSpot";
-  copy("record-type", record.detailsTitle || record.title);
+  copy("record-type", crmTitles[recordType]);
   copy("record-title", record.name);
   byId("record-properties").append(crmProperties(record.fields));
 }
@@ -169,6 +371,7 @@ async function api(path, method = "GET", body) {
     method,
     ...(body ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}),
   });
+  if (response.status === 204) return;
   const data = await response.json().catch((error) => {
     if (response.ok) throw error;
     return {};
@@ -228,6 +431,7 @@ function renderList() {
   const elements = filtered.map((item) => {
     const row = node("button", "", "thread-button");
     row.type = "button";
+    row.disabled = crmSaving;
     row.dataset.conversationId = item.id;
     if (selected === item.id) row.setAttribute("aria-current", "true");
     const initials = item.name.split(/\s+/).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
@@ -325,7 +529,7 @@ function resetThread() {
   nextCursor = null;
   byId("messages").replaceChildren();
   byId("crm-records").replaceChildren();
-  crmSignature = "";
+  setCrmSaving(false);
   byId("crm").removeAttribute("href");
   for (const field of ["contact", "contact-phone", "window", "feedback", "template-feedback"]) copy(field, "");
   byId("message").value = "";
@@ -340,7 +544,7 @@ function resetThread() {
 }
 
 async function openConversation(id) {
-  if (sending || selected === id) return;
+  if (sending || crmSaving || selected === id) return;
   resetThread();
   selected = id;
   byId("message").value = drafts.get(id) || "";
@@ -351,7 +555,8 @@ async function openConversation(id) {
   byId("workspace").classList.add("thread-selected");
   show("empty", false);
   show("conversation", true);
-  renderCrm(id, conversations.get(id)?.name ?? "Contato", conversations.get(id)?.phone);
+  show("crm-demo", demoSession);
+  void loadCrm();
   show("crm-panel", true);
   renderList();
   syncControls();
@@ -403,7 +608,7 @@ function renderHistory(id, older) {
 
 async function loadHistory(older = false, background = false) {
   const id = selected;
-  if (!id || threadLoading) return;
+  if (!id || threadLoading || crmSaving) return;
   const epoch = threadEpoch;
   threadLoading = true;
   byId("older").disabled = true;
@@ -419,14 +624,13 @@ async function loadHistory(older = false, background = false) {
     byId("window").dataset.open = String(data.windowOpen);
     if (data.crmUrl) byId("crm").href = data.crmUrl;
     show("crm", Boolean(data.crmUrl));
-    renderCrm(id, byId("contact").textContent, byId("contact-phone").textContent, data.crmUrl);
     show("older", Boolean(nextCursor));
     const playing = [...byId("messages").querySelectorAll("audio")].some((audio) => !audio.paused);
     if (!background || !playing) renderHistory(id, older);
     if (byId("feedback").textContent === historyRefreshPending) copy("feedback", "");
     syncControls();
   } catch (error) {
-    if (epoch !== threadEpoch) return;
+    if (epoch !== threadEpoch || crmSaving) return;
     if (error.code === 403 || error.code === 404) {
       resetThread();
       conversations.delete(id);
@@ -596,6 +800,7 @@ byId("login-form").addEventListener("submit", async (event) => {
   }
 });
 byId("sign-out").addEventListener("click", async () => {
+  if (crmSaving) return;
   try {
     await api("/session", "DELETE");
     signedOut();
@@ -605,7 +810,7 @@ byId("sign-out").addEventListener("click", async () => {
 });
 byId("search").addEventListener("input", renderList);
 byId("refresh").addEventListener("click", () => loadList(true));
-byId("return").addEventListener("click", () => { if (!sending) { resetThread(); renderList(); } });
+byId("return").addEventListener("click", () => { if (!sending && !crmSaving) { resetThread(); renderList(); } });
 byId("show-crm").addEventListener("click", () => {
   toggleCrm(true);
   byId("crm-title").focus();

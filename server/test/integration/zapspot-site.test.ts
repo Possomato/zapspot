@@ -213,8 +213,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("ZapSpot site OAuth with Postgre
       expect(destination.searchParams.get("scope")!.split(" ")).toEqual(expect.arrayContaining([
         "crm.schemas.contacts.write", "crm.schemas.companies.write", "crm.schemas.deals.write",
         "workflows.all.write", "workflows.all.trigger", "conversations.write",
+        "crm.objects.deals.write", "crm.objects.companies.write",
       ]));
-      expect(destination.searchParams.get("optional_scope")).toBe("files.write files.read");
+      expect(destination.searchParams.get("scope")).not.toContain("crm.objects.leads.");
+      expect(destination.searchParams.get("optional_scope")?.split(" ")).toEqual([
+        "crm.objects.leads.read", "crm.objects.leads.write", "files.write", "files.read",
+      ]);
       const state = start.cookies[0]!;
       const callback = await app.inject({
         url: `/oauth/callback?code=valid&state=${destination.searchParams.get("state")}`,

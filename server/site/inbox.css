@@ -168,3 +168,22 @@ dialog::backdrop { background: #20252276; }
 .record-detail { margin-top: 1rem; padding: 1.5rem; background: #fff; border: 1px solid var(--line); border-radius: 1rem; }
 .record-type { color: var(--ink-muted); margin-bottom: .3rem; }
 #record-properties .crm-properties { margin-top: 1.25rem; gap: 1rem; }
+
+.crm-item + .crm-item { border-top: 1px solid var(--line); margin-top: .8rem; padding-top: .8rem; }
+.crm-item > button, .crm-card-content > button { margin-top: .65rem; }
+.crm-form { display: grid; gap: .65rem; }
+.crm-form label { display: grid; gap: .25rem; font-size: .8rem; color: var(--ink-muted); }
+.crm-form input, .crm-form select {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  padding: .4rem;
+  border: 1px solid var(--line);
+  border-radius: .35rem;
+  color: var(--ink);
+  background: white;
+  font: inherit;
+}
+.crm-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.crm-feedback { margin: 0; font-size: .82rem; overflow-wrap: anywhere; }
+.crm-feedback:empty { display: none; }

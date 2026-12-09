@@ -3,6 +3,7 @@ import type { Env } from "../../config/env.js";
 import type { HubSpotTokenStore } from "../../ports/hubspot-token-store.js";
 import type { ContactWhatsAppCardDeps } from "../../routes/contact-whatsapp-card.js";
 import type { WebInboxDeps } from "../../routes/web-inbox.js";
+import { HubSpotInboxCrm } from "../hubspot/inbox-crm.js";
 import { ContactCardOwners } from "../hubspot/contact-card-owners.js";
 import { PostgresContactCardHistory } from "./postgres-contact-card-history.js";
 
@@ -17,7 +18,7 @@ export function buildWebInbox(
     env.HUBSPOT_SITE_ALLOWED_PORTALS.split(",").includes(portalId);
   if (!card || !portalAllowed ||
       !env.ZAPSPOT_INBOX_USERS || !card.stageUpload || !card.sendTemplate) {
-    throw new Error("Web Inbox requires an allowed pilot portal, Inbox users and the card media and template services");
+    throw new Error("Web Inbox requires an allowed HubSpot portal, Inbox users and the card media and template services");
   }
   const pairs = env.ZAPSPOT_INBOX_USERS.split(",").map((entry) => entry.split(":") as [string, string]);
   const hashes = new Map(pairs);
@@ -28,7 +29,7 @@ export function buildWebInbox(
   const owners = new ContactCardOwners(tokens, env.HUBSPOT_CRM_API_VERSION);
 
   return {
-    portalId, hashes, card,
+    portalId, hashes, card, crm: new HubSpotInboxCrm(tokens, env.HUBSPOT_CRM_API_VERSION),
     list: async (userId, after) => {
       const tenant = await tenants.findTenant(portalId, card.appId);
       if (!tenant) return { items: [], nextAfter: null };

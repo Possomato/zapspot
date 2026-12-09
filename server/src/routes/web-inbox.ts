@@ -2,6 +2,7 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { InboxCrmError, inboxCrmObjectTypes, type InboxCrm } from "../ports/inbox-crm.js";
 import { replyStatusCodes, templateReply, type ContactWhatsAppCardDeps } from "./contact-whatsapp-card.js";
 
 const root = new URL("../../site/", import.meta.url);
@@ -15,6 +16,13 @@ const sendBody = z.union([
   templateReply,
 ]);
 
+const crmProperty = z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]{0,99}$/);
+const crmValue = z.string().max(4096);
+const crmPatch = z.object({
+  changes: z.record(crmProperty, crmValue),
+  original: z.record(crmProperty, crmValue.nullable()),
+}).strict();
+
 export type InboxList = {
   items: { id: string; name: string; phone?: string; lastAt: string | null; preview: string }[];
   nextAfter: string | null;
@@ -25,6 +33,7 @@ export type WebInboxDeps = {
   hashes: ReadonlyMap<string, string>;
   card: ContactWhatsAppCardDeps;
   list: (userId: string, after?: string) => Promise<InboxList>;
+  crm?: InboxCrm;
   demo?: boolean;
 };
 
@@ -37,6 +46,7 @@ export function registerWebInbox(app: FastifyInstance, deps: WebInboxDeps) {
   const secure = new URL(card.origin).protocol === "https:";
   const cookie = secure ? "__Host-zapspot-inbox" : "zapspot-inbox";
   const ttl = 8 * 60 * 60;
+  const crmObjectId = { contacts: "0-1", companies: "0-2", deals: "0-3", leads: "0-136" } as const;
 
   function signature(payload: string, hash: string) {
     return createHmac("sha256", card.clientSecret).update(`web-inbox:${portalId}:${payload}:${hash}`).digest("hex");
@@ -121,6 +131,54 @@ export function registerWebInbox(app: FastifyInstance, deps: WebInboxDeps) {
       if (!query.success) return reply.code(400).send({ error: "invalid_request" });
       return deps.list(userId, query.data.after);
     });
+    api.get<{ Params: { contactId: string } }>("/conversations/:contactId/crm", async (request, reply) => {
+      const userId = session(request);
+      if (!userId) return reply.code(401).send({ error: "sign_in_required" });
+      const id = numericId.safeParse(request.params.contactId);
+      const page = z.union([
+        z.object({}).strict().transform(() => undefined),
+        z.object({ objectType: z.enum(["deals", "leads", "companies"]), after: z.string().min(1).max(1024) }).strict(),
+      ]).safeParse(request.query);
+      if (!id.success || !page.success) return reply.code(400).send({ error: "invalid_request" });
+      const scope = await contact(userId, id.data, reply);
+      if (!scope) return reply;
+      if (!deps.crm) return reply.code(503).send({ error: "crm_unavailable" });
+      const groups = await deps.crm.read({ tenantId: scope.tenantId, contactId: scope.contactId,
+        manager: card.managers.has(`${portalId}:${userId}`) }, page.data);
+      if (deps.demo) return groups;
+      const portalUrl = `https://app.hubspot.com/contacts/${portalId}`;
+      return Object.fromEntries(inboxCrmObjectTypes.flatMap((type) => {
+        const group = groups[type];
+        if (!group) return [];
+        const objectId = crmObjectId[type];
+        return [[type, { ...group, records: group.records.map((record) => ({ ...record,
+          crmUrl: type === "leads" ? `${portalUrl}/objects/${objectId}/views/all/list`
+            : `${portalUrl}/record/${objectId}/${record.id}`,
+        })) }]];
+      }));
+    });
+    api.patch<{ Params: { contactId: string; objectType: string; recordId: string } }>(
+      "/conversations/:contactId/crm/:objectType/:recordId", { bodyLimit: 32768 }, async (request, reply) => {
+        const userId = session(request);
+        if (!userId) return reply.code(401).send({ error: "sign_in_required" });
+        const params = z.object({ contactId: numericId, objectType: z.enum(inboxCrmObjectTypes),
+          recordId: numericId }).safeParse(request.params);
+        const patch = crmPatch.safeParse(request.body);
+        if (!params.success || !patch.success) return reply.code(400).send({ error: "invalid_request" });
+        const scope = await contact(userId, params.data.contactId, reply);
+        if (!scope) return reply;
+        if (!deps.crm) return reply.code(503).send({ error: "crm_unavailable" });
+        try {
+          await deps.crm.update({ tenantId: scope.tenantId, contactId: scope.contactId,
+            manager: card.managers.has(`${portalId}:${userId}`) },
+            params.data.objectType, params.data.recordId, patch.data);
+          return reply.code(204).send();
+        } catch (error) {
+          if (error instanceof InboxCrmError) return reply.code(error.status).send({ error: error.code });
+          throw error;
+        }
+      },
+    );
     api.route<{ Params: { contactId: string } }>({
       method: ["GET", "POST"], url: "/conversations/:contactId", bodyLimit: 710000,
       handler: async (request, reply) => {

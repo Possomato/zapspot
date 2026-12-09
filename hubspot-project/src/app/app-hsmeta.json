@@ -22,11 +22,12 @@
         "crm.objects.owners.read",
         "crm.objects.contacts.read",
         "crm.objects.contacts.write",
-        "crm.objects.leads.read",
         "crm.objects.deals.read",
-        "crm.objects.companies.read"
+        "crm.objects.deals.write",
+        "crm.objects.companies.read",
+        "crm.objects.companies.write"
       ],
-      "optionalScopes": ["files.write", "files.read"],
+      "optionalScopes": ["files.write", "files.read", "crm.objects.leads.read", "crm.objects.leads.write"],
       "conditionallyRequiredScopes": ["crm.schemas.contacts.write", "crm.schemas.companies.write", "crm.schemas.deals.write",
         "workflows.all.read", "workflows.all.write", "workflows.all.delete", "workflows.all.publish", "workflows.all.trigger",
         "conversations.write"]

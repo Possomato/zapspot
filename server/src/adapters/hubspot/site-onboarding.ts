@@ -8,7 +8,7 @@ import { HubSpotOAuthClient } from "./hubspot-oauth-client.js";
 const requiredScopes = [
   "oauth", "conversations.custom_channels.read", "conversations.custom_channels.write", "conversations.read",
   "crm.objects.owners.read", "crm.objects.contacts.read", "crm.objects.contacts.write",
-  "crm.objects.leads.read", "crm.objects.deals.read", "crm.objects.companies.read",
+  "crm.objects.deals.read", "crm.objects.deals.write", "crm.objects.companies.read", "crm.objects.companies.write",
 ];
 
 export function buildSiteOnboarding(
@@ -35,8 +35,10 @@ export function buildSiteOnboarding(
     "workflows.all.publish", "workflows.all.trigger"];
   const scopes = usesProvisioning ? [...requiredScopes, "crm.schemas.contacts.write", "crm.schemas.companies.write",
     "crm.schemas.deals.write", ...workflowScopes, "conversations.write"] : requiredScopes;
-  const optionalScopes = usesProvisioning ? ["files.write", "files.read"]
-    : env.ZAPSPOT_INBOX_AUDIO_MIRROR_FOLDER_ID ? ["files.write"] : undefined;
+  // Lead scopes are optional so accounts without access to Leads can still install.
+  const optionalScopes = ["crm.objects.leads.read", "crm.objects.leads.write",
+    ...(usesProvisioning ? ["files.write", "files.read"]
+      : env.ZAPSPOT_INBOX_AUDIO_MIRROR_FOLDER_ID ? ["files.write"] : [])];
   const client = new HubSpotOAuthClient({
     clientId: env.HUBSPOT_CLIENT_ID, clientSecret: signingSecret, redirectUri, apiVersion: env.HUBSPOT_OAUTH_API_VERSION,
   });

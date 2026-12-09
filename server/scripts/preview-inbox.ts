@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import type { CardHistory, CardUploadScope } from "../src/routes/contact-whatsapp-card.js";
 import { registerWebInbox } from "../src/routes/web-inbox.js";
+import { buildInboxPreviewCrm } from "./preview-inbox-crm.js";
 
 const key = "a".repeat(64);
 const template = {
@@ -17,6 +18,7 @@ export function registerInboxPreview(app: FastifyInstance, port: number) {
     { id: "103", name: "Camila Rocha", lastAt: ago(93), preview: "Vou separar os documentos." },
     { id: "104", name: "Diego Martins", lastAt: ago(1600), preview: "Perfeito. Vou aguardar o retorno." },
   ];
+  const { crm, contactName } = buildInboxPreviewCrm(contacts);
   const history = new Map(contacts.map((contact) => [contact.id, [{
     id: randomUUID(), direction: "inbound", status: "received", text: contact.preview, createdAt: contact.lastAt,
   }] as CardHistory["messages"]]));
@@ -43,14 +45,14 @@ export function registerInboxPreview(app: FastifyInstance, port: number) {
     return { status: "sent" as const };
   }
   registerWebInbox(app, {
-    demo: true, portalId: "1", hashes: new Map([["1", createHash("sha256").update(key).digest("hex")]]),
-    list: async () => ({ items: contacts, nextAfter: null }),
+    crm, demo: true, portalId: "1", hashes: new Map([["1", createHash("sha256").update(key).digest("hex")]]),
+    list: async () => ({ items: contacts.map((contact) => ({ ...contact, name: contactName(contact.id) })), nextAfter: null }),
     card: {
       origin: `http://127.0.0.1:${port}`, appId: "1", clientSecret: "local-synthetic-inbox-fixture",
-      managers: new Set(),
+      managers: new Set(["1:1"]),
       resolveContact: async (_identity, id) => {
         const found = contacts.find((entry) => entry.id === id);
-        return found ? { tenantId: "demo", ownerUserId: "1", contactName: found.name } : null;
+        return found ? { tenantId: "demo", ownerUserId: "1", contactName: contactName(id) } : null;
       },
       readHistory: async ({ contactId }) => ({
         messages: history.get(contactId) ?? [], nextCursor: null,
