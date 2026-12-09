@@ -13,5 +13,8 @@
     "configure:hubspot": "tsx server/scripts/configure-hubspot.ts",
     "start": "npm run start -w server",
     "setup": "node --env-file=.env --import tsx server/scripts/setup.ts"
+  },
+  "engines": {
+    "node": ">=22.13.0"
   }
 }

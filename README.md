@@ -8,6 +8,12 @@ Cada empresa opera sua instalação, banco, domínio, app OAuth HubSpot, app Met
 e número WhatsApp. O ZapSpot não cobra mensalidade; infraestrutura, plano
 HubSpot e uso da Meta podem gerar custos.
 
+**Versão experimental para testes.** Use portal HubSpot e número Meta de teste,
+com apps e credenciais próprios. A instalação local foi validada com adapters
+simulados; o novo setup por CLI ainda precisa de aceite ponta a ponta com as
+plataformas. Consulte a [verificação de publicação](docs/public-release-check.md)
+antes de instalar. Ainda não há recomendação de uso em produção.
+
 ## Instale com sua IA
 
 Clone o repositório e abra a pasta no Claude Code, Codex ou outra ferramenta
@@ -25,10 +31,12 @@ Peça à IA:
 > mensagens por etapas, sem expor credenciais.
 
 O [guia para agentes](guia-agents.md) também pode ser seguido manualmente.
-Requisitos: Node.js 22+, npm, Postgres e uma origem HTTPS para a integração.
+Requisitos: Node.js 22.13+, npm, Postgres 16+ e uma origem HTTPS para a integração.
 Você escolhe onde hospedar. A main distribui a integração, sem site ou
 configuração Docker. A variante experimental com Inbox web está em
 [`dev-inbox-web`](https://github.com/Possomato/zapspot/tree/dev-inbox-web).
+Essa branch preserva uma versão anterior; as correções e a validação de
+publicação atuais se aplicam à `main`.
 
 ## Desenvolvimento
 

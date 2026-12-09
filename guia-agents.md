@@ -14,7 +14,7 @@ o destino. Use somente ativos de teste durante este procedimento.
 
 Requisitos:
 
-- Node.js 22+, npm, Git e Postgres 16+ acessível pela aplicação. Para anexos,
+- Node.js 22.13+, npm, Git e Postgres 16+ acessível pela aplicação. Para anexos,
   instale também `ffmpeg`. A aplicação não requer Redis.
 - Uma origem HTTPS estável para webhooks, card e workflows, por exemplo
   `https://zapspot.example.com`. O operador escolhe provedor, supervisor e proxy.

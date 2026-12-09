@@ -1,5 +1,10 @@
 # ZapSpot — roteiro do App Review da Meta
 
+> Documento histórico da variante com Embedded Signup. A distribuição atual
+> usa apps próprios de cada operador e instalação por CLI. Siga
+> [guia-agents.md](../guia-agents.md); os ativos e URLs do piloto abaixo não são
+> configuração para uma nova instalação.
+
 Objetivo: obter **acesso avançado** a `whatsapp_business_messaging` e
 `whatsapp_business_management` no app Meta `1585311196219909`, para que clientes
 conectem o próprio número pelo Embedded Signup. Sem isso, a janela da Meta mostra

@@ -78,7 +78,7 @@ Nunca hardcoded no código — sempre lidas via env (`config/env.ts`).
 
 ## Stack
 
-Node.js 22+, TypeScript estrito, Fastify, Postgres, pg-boss (fila, sem Redis), Zod, Vitest,
+Node.js 22.13+, TypeScript estrito, Fastify, Postgres, pg-boss (fila, sem Redis), Zod, Vitest,
 pino. Node.js e Postgres locais ou gerenciados; hospedagem livre.
 
 ## Arquitetura prevista (resumo)
