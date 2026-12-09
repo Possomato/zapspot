@@ -1,5 +1,20 @@
 # ZapSpot — Arquitetura
 
+## Instalação independente
+
+Cada empresa opera um portal, um número, apps próprios e um Postgres separado.
+O [Compose self-hosted](../docker-compose.self-hosted.yml) usa um serviço de
+migração que termina antes do Fastify e do worker. O Next encaminha as rotas à
+API privada. O worker e a API usam a mesma fila pg-boss. O proxy do operador
+termina TLS na origem usada pelo OAuth e pelos webhooks.
+
+O canal personalizado do app e sua conta ligada ao Inbox HubSpot são necessários
+ao fluxo de mensagens. O Inbox web é opcional. A autorização de CRM aplica
+carteira e gestão na instância antes de usar o token do portal e, para objetos
+associados, verifica o vínculo atual com o contato. A interface usa schema,
+owners e pipelines da HubSpot. Veja [instalação](self-hosting.md) e
+[contrato do CRM](inbox-crm.md).
+
 ## Confiabilidade e sincronização do piloto
 
 Investigação de 2026-12-04. A arquitetura abaixo é uma proposta para o
@@ -29,7 +44,7 @@ a lista visível do Inbox web. As telas preservam contexto e rascunho. Em
 falha transitória, mantêm a última leitura autorizada com aviso de
 atualização pendente. Perda de autorização remove o conteúdo da tela.
 
-### Hospedagem recomendada
+### Opções avaliadas para o piloto
 
 | Opção | Onde se encaixa |
 | --- | --- |
@@ -918,42 +933,30 @@ Cada ação é um `POST` recebido no `actionUrl` declarado em seu `*-hsmeta.json
   [Retirada do OAuth v1](https://developers.hubspot.com/changelog/v1-oauth-api-deprecation)
 - Refresh de token conforme expiração (`expires_at`), via `refresh_token`.
 
-O site vive no mesmo Fastify das APIs em `server/site`. O checkout de
-demonstração redireciona para `/onboarding` sem processar pagamentos.
-O callback do piloto aceita somente portais cadastrados no ambiente,
-valida estado vinculado ao navegador e salva os tokens em transação.
-O botão de instalação inicia o OAuth. A autorização da conta é concluída
-na HubSpot. O status do WhatsApp só passa a conectado quando o canal
-ativo existe no Postgres. O piloto usa a distribuição privada da HubSpot.
-Para clientes externos, a distribuição e o Meta Embedded Signup
-precisam ser configurados no ambiente de lançamento.
+O assistente em `/onboarding` e as rotas OAuth exigem a credencial
+administrativa da instância. O callback exige o estado vinculado ao navegador e
+confere o portal único de `HUBSPOT_SITE_ALLOWED_PORTALS` antes de persistir o
+grant. A sessão assinada vincula o portal às demais etapas. As gravações do
+assistente conferem a origem pública.
 
-Na Fase 1 do onboarding público, `HUBSPOT_SITE_ALLOWED_PORTALS=*` ativa
-os escopos do fluxo aberto. O callback persiste o grant e o job
-`tenant-provision` na mesma transação Postgres. O worker usa o token do
-tenant e registra em `tenant_setup` a conclusão das propriedades e o ID da
-pasta. As propriedades automáticas cobrem Contatos, Empresas e Negócios.
-Os endpoints de criação de propriedade e grupo não listam um escopo de
-escrita para Leads. [Criar propriedade](https://developers.hubspot.com/docs/api-reference/latest/crm/properties/create-property) ·
-[Criar grupo](https://developers.hubspot.com/docs/api-reference/latest/crm/properties/property-groups/create-property)
+O callback persiste o grant e o job `tenant-provision` na mesma transação
+Postgres. O worker usa o token do tenant e registra em `tenant_setup` a
+conclusão das propriedades e o ID da pasta. As propriedades automáticas
+cobrem Contatos, Empresas e Negócios.
+[Criar propriedade](https://developers.hubspot.com/docs/api-reference/latest/crm/properties/create-property) ·
+[Criar grupo](https://developers.hubspot.com/docs/api-reference/latest/crm/properties/property-groups/create-property).
 
-A busca da pasta exige consentimento para `files.read`, além de `files.write`
-para criação e upload. O upload usa `access: PRIVATE`. A pasta configurada
-para o piloto só vale para o portal dono. Defina
-`ZAPSPOT_INBOX_AUDIO_MIRROR_PORTAL` quando ele não for o portal do Inbox web
-nem o único portal na lista do OAuth.
-[Files API](https://developers.hubspot.com/docs/api-reference/latest/files/guide) ·
-[Busca de pastas](https://developers.hubspot.com/docs/api-reference/latest/files/folders/search-folders)
+A busca da pasta exige consentimento para `files.read`. Criação e upload
+requerem `files.write`. O upload usa `access: PRIVATE` e a pasta é vinculada
+ao portal dono. [Files API](https://developers.hubspot.com/docs/api-reference/latest/files/guide).
 
-
-O Embedded Signup usa v5 com a opção de coexistência desativada. O navegador
-espera o código e o evento de conclusão, em qualquer ordem, e vincula o envio
-ao portal da página. O servidor verifica o telefone na conta de mensagens
-com o token obtido no signup. O PIN cifrado fica numa reserva suspensa antes
-de chamar o registro remoto, de modo que uma resposta perdida pode ser
-retentada com o mesmo PIN. A confirmação torna o número ativo.
-[Embedded Signup v5](https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/version-5) ·
-[Onboarding de Tech Providers](https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/onboarding-customers-as-a-tech-provider)
+A conexão direta recebe os IDs do portfólio, WABA e número e o token de
+usuário do sistema no assistente. O servidor valida o app, o token, as
+permissões e o vínculo entre esses ativos. A assinatura do app preserva
+inscrições existentes. O PIN cifrado fica numa reserva antes do registro
+remoto para reaproveitamento em nova tentativa. A confirmação torna o
+número ativo. [Permissões da Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/permissions) ·
+[Registro do número](https://developers.facebook.com/documentation/business-messaging/whatsapp/business-phone-numbers/registration).
 
 O servidor valida o Inbox com o OAuth do mesmo portal e procura uma conta de
 canal remota por número antes de criar uma nova. As respostas roteiam pelo

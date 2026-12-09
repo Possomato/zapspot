@@ -2,7 +2,7 @@
   "uid": "zapspot_send_whatsapp_text",
   "type": "workflow-action",
   "config": {
-    "actionUrl": "https://zapspot.pingodeluz.com/workflow-actions/send-free-text",
+    "actionUrl": "https://zapspot.example.com/workflow-actions/send-free-text",
     "isPublished": true,
     "supportedClients": [{ "client": "WORKFLOWS" }],
     "objectTypes": ["0-1"],

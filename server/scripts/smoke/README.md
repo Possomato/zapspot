@@ -1,5 +1,9 @@
 # Smoke tests (manual only)
 
+Para instalar uma instância própria com os apps da empresa, comece pelo
+[guia self-hosted](../../../docs/self-hosting.md). Os scripts abaixo são testes
+isolados da integração e usam credenciais de teste configuradas separadamente.
+
 Estes scripts fazem chamadas **reais** à Graph API da Meta e à API da HubSpot. Ninguém além
 de você deve rodá-los — nunca são chamados por `npm test`, nunca por CI. Rode um por vez, na
 ordem abaixo, de dentro de `server/`:
@@ -227,9 +231,9 @@ simula os envios. O gravador local usa o microfone após a permissão do navegad
 
 Para o aceite integrado, use apenas o portal e o número de teste:
 
-1. Aplique a migration `1760284193000_outbound_voice_recording` no banco de teste. Use a
-   origem HTTPS do piloto e configure `ZAPSPOT_INBOX_PORTAL` dentro de
-   `HUBSPOT_SITE_ALLOWED_PORTALS`. Ative os serviços do card, mídia e templates e confirme
+1. Aplique todas as migrações no banco de teste. Use a origem HTTPS da
+   instância e configure o mesmo ID em `ZAPSPOT_INBOX_PORTAL` e
+   `HUBSPOT_SITE_ALLOWED_PORTALS`. Habilite card, mídia e adapters reais e confirme
    que há um único canal WhatsApp ativo nesse portal.
 2. Cadastre em `ZAPSPOT_INBOX_USERS` uma entrada `userId:hash` por atendente autorizado,
    separada por vírgula. Use o ID de usuário da HubSpot, não o ID do proprietário. Cada
@@ -294,78 +298,22 @@ locais. O Neon Free é usado apenas no piloto.
   assinada de entrega. As partes do upload ficam abaixo do limite individual
   da Function. O download revalida a carteira e usa streaming.
 
-## Piloto comercial Stripe
+## Aceite de uma instalação independente
 
-Use um sandbox Stripe, um portal HubSpot de teste autorizado e um banco de teste.
-O valor fixo é BRL 19900 por mês, cobrança por unidade com quantidade 1.
-O roteiro usa cartão de teste. A versão do Stripe e as variáveis estão no
-[`.env.example`](../../../.env.example).
+Use uma empresa, um portal HubSpot de teste e um número Meta de teste.
+Siga o [guia self-hosted](../../../docs/self-hosting.md) para migrar,
+registrar o canal, autorizar o app pelo assistente, configurar a WABA da
+empresa e vincular o número ao Inbox de conversas.
 
-1. No sandbox, crie o produto ZapSpot com um preço de R$ 199,00 de recorrência mensal.
-   Configure o Portal do Cliente para mostrar faturas, trocar cartão e cancelar ao fim
-   do período. Deixe desabilitados troca de plano e ajuste de quantidade.
-2. Cadastre `POST /webhooks/stripe` em um endereço HTTPS de teste. Selecione os eventos
-   de Checkout `completed` e `expired`, de assinatura `created`, `updated` e `deleted`,
-   de fatura `finalized`, `paid`, `payment_failed`, `voided` e `marked_uncollectible`, e de
-   nota de crédito `created`, `updated` e `voided`. Use os prefixos da API
-   `checkout.session`, `customer.subscription`, `invoice` e `credit_note`.
-3. Aplique a migration comercial no banco de teste. Configure `ZAPSPOT_BILLING_MODE=stripe_test`,
-   `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID` e
-   `ZAPSPOT_BILLING_ADMIN_PASSWORD` com uma senha exclusiva de pelo menos 24 caracteres.
-   Use a mesma origem para `PUBLIC_BASE_URL` e o callback OAuth. Configure
-   `HUBSPOT_SITE_ONBOARDING_ENABLED=true`, `HUBSPOT_APP_ID` e a lista de portais autorizados.
-4. Em `/checkout`, conecte o portal HubSpot de teste e complete o checkout com dados
-   do sandbox. Confirme em `/conta` que o acesso só muda após a reconciliação por webhook.
-   Reenvie o mesmo evento e confirme que a fatura continua aparecendo uma vez no total.
-5. Conecte o número de teste da Meta e faça uma entrada que chegue ao Inbox e uma
-   resposta com recibo de entrega. Confira a ativação em `/conta` e em
-   `/admin/assinaturas`, usando o usuário `admin` e a senha configurada.
-6. Simule renovação recusada. Confira o acesso durante o período já pago e o bloqueio
-   após o vencimento no card, no Inbox e nos workflows. Pague a fatura no sandbox
-   e confirme a reativação. Agende o cancelamento e confira que o direito de uso
-   termina no vencimento. Para este piloto, aplique ajustes de fatura via notas de
-   crédito para que o Stripe reflita o valor que sustenta o acesso.
-
-Referências: [Checkout de assinatura](https://docs.stripe.com/api/checkout/sessions/create),
-[webhooks do Stripe Billing](https://docs.stripe.com/billing/subscriptions/webhooks) e
-[Portal do Cliente](https://docs.stripe.com/customer-management).
-
-
-## Onboarding público em portal de teste
-
-Use o perfil Gabriel do Chrome, um segundo portal HubSpot de teste e um
-número Meta de teste separado do piloto. A demonstração local com fixtures
-valida navegação e estado da interface. A homologação abaixo valida as APIs
-e o tráfego real entre os serviços.
-
-1. Aplique as migrações da branch no banco de homologação. Mantenha o
-   manifesto privado e autorize explicitamente o segundo portal no HubSpot e
-   em `HUBSPOT_SITE_ALLOWED_PORTALS`. Configure `HUBSPOT_OAUTH_API_VERSION=2026-09`
-   e `HUBSPOT_CONVERSATIONS_API_VERSION=2026-09`. Para validar também o
-   provisionamento automático, use `*` apenas no ambiente isolado depois de
-   instalar o build do manifesto com os escopos condicionais da branch. A
-   allowlist no app privado continua restringindo a concessão na HubSpot.
-2. Configure o app de teste da Meta com os IDs do app e do Facebook Login
-   for Business. Use HTTPS em um domínio autorizado. Confira o callback Meta
-   de homologação e os webhooks exigidos. Use um administrador ou testador do
-   app até a aprovação para clientes externos.
-3. Entre pelo site, autorize a HubSpot e verifique o checklist. Em Stripe
-   sandbox, confirme o redirecionamento para `/conta` antes do WhatsApp e a
-   criação do job de propriedades independente do pagamento. Confira
-   Contatos, Empresas, Negócios e a pasta quando os escopos de Files foram
-   concedidos.
-4. Conclua o Embedded Signup para o número separado, selecione o Inbox e
-   confirme que repetir a conexão preserva a mesma conta de canal. Envie uma
-   mensagem de teste pelo WhatsApp, confirme que ela aparece só no portal
-   novo e responda pelo Inbox até o recibo `delivered`.
-5. Adicione o card aos layouts e confira sua abertura. Confira que as
-   definições das ações aparecem no editor de workflows. A execução dos
-   workflows continua condicionada ao portal configurado para o piloto.
-6. Desinstale o app no segundo portal após o aceite e provoque o refresh.
-   Confira a suspensão. Reinstale e confirme o mesmo tenant ativo. Revalide
-   o piloto sem alterar seu número, Inbox ou callback.
-
-A distribuição `marketplace` depende da revisão do Boni, do AUP e das URLs
-reais de suporte. Publique somente após confirmar os pré-requisitos de HubSpot
-e Meta. Registre em `docs/status.md` a evidência local, as chamadas isoladas e o
-resultado ponta a ponta.
+1. Confirme que repetir a configuração usa a mesma conta de canal e que
+   o assistente recusa o OAuth de outro portal. Confira a página de status,
+   o job de provisionamento e o callback efetivo da Meta.
+2. Envie uma mensagem de teste pelo WhatsApp. Confira o recebimento no
+   Inbox HubSpot e responda até observar a entrega no destinatário.
+3. Se habilitou o Inbox web, valide carteira, acesso direto às rotas e
+   edição dos campos permitidos nos quatro objetos. Use outro atendente
+   sem vínculo para testar a recusa. Quando Leads estiver indisponível,
+   confirme que histórico, envio e demais objetos seguem disponíveis.
+4. Verifique card, templates, voz e workflows somente se as funções estiverem
+   habilitadas. Registre testes locais, chamadas isoladas e aceite integrado
+   em [docs/status.md](../../../docs/status.md).

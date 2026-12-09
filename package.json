@@ -12,6 +12,8 @@
     "migrate:up": "npm run migrate:up -w server",
     "migrate:down": "npm run migrate:down -w server",
     "dev:web": "npm --prefix web run dev",
-    "build:web": "npm --prefix web run build"
+    "build:web": "npm --prefix web run build",
+    "configure:hubspot": "tsx server/scripts/configure-hubspot.ts",
+    "inbox:key": "tsx server/scripts/generate-inbox-key.ts"
   }
 }

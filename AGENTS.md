@@ -1,13 +1,14 @@
 # ZapSpot — guia para agentes
 
-App HubSpot (nova plataforma de desenvolvedor, com `hsproject.json` e `*-hsmeta.json`, OAuth)
-que faz a ponte entre o inbox da HubSpot (custom channel) e a WhatsApp Cloud API (Meta),
-no estilo de uma plataforma de WhatsApp para HubSpot. MVP com WABA própria e um número de
-teste, mas arquitetura multi-tenant desde o início.
+ZapSpot é uma integração self-hosted entre a WhatsApp Cloud API e o Inbox da
+HubSpot via custom channel. Cada empresa opera sua instalação, domínio, banco,
+app OAuth HubSpot, app Meta e número WhatsApp. O runtime preserva o isolamento
+por tenant. Use o [guia de instalação](docs/self-hosting.md) para configurar a
+instância e seus apps.
 
-No MVP, o cliente envia uma mensagem pelo WhatsApp e a equipe recebe e responde pelo inbox
-da HubSpot. O escopo atual é WhatsApp. Instagram Direct e Facebook Messenger ficam para uma
-decisão futura do Boni.
+A equipe recebe e responde pelo Inbox da HubSpot. O Inbox web opcional também
+permite atendimento e edição de campos do CRM por carteira. Instagram Direct
+e Facebook Messenger ficam para uma decisão futura do Boni.
 
 Dono do projeto: Boni, dev HubSpot (Node.js/TypeScript). Respostas em pt-BR, concisas e
 decisivas. Código, nomes de arquivos e identificadores em inglês.
@@ -63,7 +64,7 @@ Nunca hardcoded no código — sempre lidas via env (`config/env.ts`).
   cliente, pois a doc tem contradição entre Professional e Enterprise (ver docs/architecture.md, item d.7).
 - Assinatura do `webhookUrl` do custom channel: esquema v3 não confirmado para essa rota.
   Fica atrás da flag `HUBSPOT_CHANNEL_SIGNATURE_VALIDATION_ENABLED` (default `false`); enquanto
-  desligada, a rota depende do segredo por tenant na URL. Nunca logar segredo, assinatura ou
+  desligada, a rota depende do segredo do app na URL. Nunca logar segredo, assinatura ou
   token, em nenhum nível de log.
 
 ## Stack

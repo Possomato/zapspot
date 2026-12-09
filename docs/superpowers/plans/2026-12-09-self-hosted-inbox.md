@@ -18,7 +18,7 @@
 - Versões via ambiente; confirmar rotas/campos/escopos novos em documentação oficial antes de implementar.
 - Defaults dos adapters continuam `fake`. Preservar migrações históricas e material local não versionado.
 - Preservar UI e mensagens existentes; sem CRUD genérico, SSO, criação ou exclusão de registros.
-- Não alterar visibilidade do GitHub nem escolher licença sem a decisão do Boni.
+- Inclua a licença MIT escolhida pelo Boni. Preserve a visibilidade do repositório.
 
 ## Review Focus
 
@@ -75,7 +75,7 @@
 - Consome configuração/rotas finais das tarefas 1 e 2. Não reintroduzir billing ou Embedded Signup.
 - Compose tem web/API/worker/Postgres e comando explícito de migração anterior ao boot; build local sem registry privado. Compose local existente continua utilizável para testes.
 - Utilitário `configure-hubspot.ts` recebe origem HTTPS e atualiza manifestos localmente; nenhum upload/deploy automático. Utilitário de chave gera chave individual/hash sem credencial real.
-- README descreve o que existe e limitações, sem afirmar licença open source já escolhida.
+- README descreve o que existe, as limitações e a licença MIT.
 
 - [ ] Testar geração de origem completa (OAuth, cards, workflows, permittedUrls) e rejeição de origem com credenciais/path/query; observar RED.
 - [ ] Implementar utilitários, Compose e env alinhados; URLs executáveis iniciais usam domínio de exemplo, sem apontar ao piloto.

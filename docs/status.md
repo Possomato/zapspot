@@ -1,9 +1,26 @@
 # ZapSpot — estado atual
 
-Última atualização: 2026-12-05. Escopo atual: WhatsApp Cloud API, Inbox web do ZapSpot e Inbox da HubSpot.
+Última atualização: 2026-12-09. Escopo atual: WhatsApp Cloud API, Inbox web do ZapSpot e Inbox da HubSpot.
 Instagram Direct e Facebook Messenger estão fora desta etapa.
 
 ## Onde paramos
+
+**Branch de desenvolvimento com Inbox web, 2026-12-09.** A variante com
+Inbox web preserva o assistente self-hosted, a edição de CRM em quatro
+objetos, o Compose independente, o README, os utilitários de instalação e a
+licença MIT. Boni solicitou que a versão principal seja preparada sem Inbox
+web, preservando esta variante em branch de desenvolvimento.
+[Guia da variante](self-hosting.md) · [Política do CRM](inbox-crm.md).
+
+**Local:** as fixtures do navegador cobriram edição e recarga dos quatro
+objetos, transição entre conversas, falha parcial de Leads e layouts estreito
+e desktop. Os 12 testes dos utilitários passaram e os arquivos Compose
+e CI foram lidos por parser YAML. Um checkout de verificação instalou as
+dependências do servidor com `npm ci`. Docker indisponível neste host.
+**Chamadas reais e ponta a ponta:** a reformulação não foi validada em contas
+externas. A evidência abaixo se refere ao piloto anterior. **Próximo passo:**
+revisar a variante de desenvolvimento e preparar a principal com o Inbox
+nativo da HubSpot.
 
 **Piloto migrado para a VPS (Dokploy) em 2026-12-04, aceite pendente.** Origem:
 `https://zapspot.pingodeluz.com`. Corte (UTC): worker da Vercel escalado a zero
@@ -496,7 +513,10 @@ a autorização no card e validar a entrega pelo recibo da Meta. As ações de
 workflow ainda apontam para o túnel anterior e os callbacks do Inbox e da
 Meta precisam ser conferidos antes do próximo teste ponta a ponta.
 
-## Site e instalação
+## Histórico do site e da instalação anterior
+
+Esta seção registra testes anteriores à instalação self-hosted. Para o fluxo
+atual desta branch, use o [guia de instalação](self-hosting.md).
 
 Em 2026-11-29, a página de produto, o checkout simulado e o onboarding
 passaram a ser servidos pelo Fastify. A logo SVG oficial está na página
@@ -777,23 +797,8 @@ o parâmetro de métodos de pagamento da API Stripe Endive e a interpretação
 da data de cancelamento. A suíte local também cobre checkout concorrente,
 webhooks duplicados, renovação e vencimento com adapters de teste.
 
-**Próximo passo comercial.** Configurar um sandbox Stripe durável no piloto,
-com o callback do Stripe e o OAuth do portal HubSpot de teste na origem Vercel.
-O ambiente publicado ainda usa dados sintéticos e checkout de demonstração.
-Cumprir o [roteiro comercial](../server/scripts/smoke/README.md#piloto-comercial-stripe)
-para testar renovação recusada e recuperação no mesmo ambiente.
-
-Para abrir vendas, ainda faltam domínio HTTPS estável, distribuição pública
-HubSpot, Meta Embedded Signup, autenticação dedicada para administradores de
-cobrança, tratamento de chargebacks e estornos diretos, alertas de falhas,
-políticas de privacidade, retenção e emissão fiscal. O painel mostra faturamento
-bruto de faturas, sem conciliação de taxas ou repasses. Créditos aplicados à
-fatura são considerados na regra de acesso. Confirmar custos da Meta e o
-tier HubSpot no piloto.
-
-Fontes consultadas: [Stripe Billing](https://docs.stripe.com/billing/subscriptions/webhooks),
-[distribuição HubSpot](https://developers.hubspot.com/changelog/new-marketplace-distribution-app-install-limits)
-e [onboarding Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/onboarding-customers-as-a-tech-provider).
+A instalação self-hosted retirou as rotas e os controles de assinatura.
+Os resultados históricos acima referem-se ao sandbox anterior.
 
 ## Sincronização da Caixa de Entrada
 

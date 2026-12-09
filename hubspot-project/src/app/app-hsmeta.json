@@ -9,7 +9,7 @@
     "auth": {
       "type": "oauth",
       "redirectUrls": [
-        "https://zapspot.pingodeluz.com/oauth/callback",
+        "https://zapspot.example.com/oauth/callback",
         "http://localhost:3000/oauth/callback",
         "http://localhost:3103/oauth/callback",
         "http://localhost:3104/oauth/callback"
@@ -35,17 +35,17 @@
     "permittedUrls": {
       "fetch": [
         "https://api.hubapi.com",
-        "https://zapspot.pingodeluz.com"
+        "https://zapspot.example.com"
       ],
       "iframe": [
-        "https://zapspot.pingodeluz.com"
+        "https://zapspot.example.com"
       ],
-      "img": ["https://zapspot.pingodeluz.com"]
+      "img": ["https://zapspot.example.com"]
     },
     "support": {
-      "supportEmail": "gahboni70@gmail.com",
-      "documentationUrl": "https://zapspot.pingodeluz.com/ajuda/instalacao",
-      "supportUrl": "https://zapspot.pingodeluz.com/ajuda/suporte"
+      "supportEmail": "support@example.com",
+      "documentationUrl": "https://zapspot.example.com/ajuda/instalacao",
+      "supportUrl": "https://zapspot.example.com/ajuda/suporte"
     }
   }
 }

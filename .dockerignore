@@ -8,3 +8,5 @@ server/*
 !server/src/
 !server/site/
 !server/Dockerfile.vercel
+!server/Dockerfile.migrate
+!server/migrations/

@@ -174,16 +174,11 @@ pipelines de mensagens que já funcionam. Não operar contas reais nesta entrega
 
 ## GitHub e licença
 
-A atualização do GitHub foi solicitada. A entrega será preparada em branch
-`codex/` e publicada como PR draft, preservando o piloto. Não alterar produção nem
-fazer deploy. Antes de tornar o repositório público, selecionar uma licença com o
-Boni e verificar arquivos/histórico destinados à publicação para segredos e dados
-privados. Não publicar relatórios locais, pesquisas, configurações ou credenciais.
-
-Escolha de licença e mudança de visibilidade são etapas de publicação separadas:
-o pedido atual autoriza preparar a reformulação e atualizar o GitHub, mas não
-define qual licença conceder. O README não afirmará que já existe uma licença
-open source enquanto essa escolha não tiver sido concluída.
+A entrega será preparada em branch `codex/` e publicada como PR draft.
+Boni escolheu a licença MIT, incluída na raiz e referenciada no README.
+O repositório permanece privado. Uma mudança de visibilidade exige decisão
+separada e revisão de arquivos e histórico para preservar dados privados.
+Produção e piloto ficam fora desta entrega.
 
 ## Sequência proposta
 
