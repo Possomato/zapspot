@@ -6,28 +6,31 @@ const numeric = { type: "number", label: "Valor" };
 const writable = { type: "string", label: "Nome", modificationMetadata: { readOnlyValue: false } };
 const readOnly = { ...writable, modificationMetadata: { readOnlyValue: true } };
 
-function fixture() {
+function fixture(stageSchema: "visible" | "hidden" | "absent" = "visible") {
   const schemas = {
-    contacts: { firstname: writable, email: writable, phone: writable, hubspot_owner_id: writable,
+    contacts: { firstname: writable, email: writable, phone: writable, hubspot_owner_id: writable, private_note: writable,
       lifecyclestage: { ...writable, type: "enumeration", options: [
         { label: "Lead", value: "lead", displayOrder: 0 },
         { label: "Cliente", value: "customer", displayOrder: 1 },
       ] } },
     deals: { dealname: writable, amount: numeric,
       pipeline: { ...writable, type: "enumeration", label: "Funil personalizado" },
-      dealstage: { ...writable, type: "enumeration", label: "Etapa" } },
+      ...(stageSchema === "absent" ? {} : {
+        dealstage: { ...writable, type: "enumeration", label: "Etapa", hidden: stageSchema === "hidden" },
+      }) },
     companies: { name: writable, domain: writable },
     leads: { hs_lead_name: writable, hs_analytics_source: {
       ...readOnly, hubspotDefined: true, label: "Lead Source",
     } },
   };
   const records = new Map([
-    ["7", { firstname: "Maria", phone: "+55110000", hubspot_owner_id: "5", lifecyclestage: "customer" }],
+    ["7", { firstname: "Maria", private_note: "Interno", phone: "+55110000", hubspot_owner_id: "5", lifecyclestage: "customer" }],
     ["8", { dealname: "Negócio 1", pipeline: "inbound", dealstage: "proposal" }],
     ["9", { dealname: "Negócio 2", pipeline: "inbound", dealstage: "proposal" }],
     ["10", { name: "Empresa" }], ["11", { hs_lead_name: "Lead", hs_analytics_source: "WEB" }],
   ]);
   const flags = { leadUnavailable: false, secondDealAssociated: true };
+  const patches: unknown[] = [];
   const crm = new HubSpotInboxCrm({ getValidAccessToken: async () => "fake-token" }, "2026-09", async (url, init) => {
     const { pathname, searchParams } = new URL(String(url));
     const [, , resource, , objectType, id, , related] = pathname.split("/");
@@ -59,11 +62,13 @@ function fixture() {
     }
     if (!records.has(id!)) return Response.json({}, { status: 404 });
     if (init?.method === "PATCH") {
-      records.set(id!, { ...records.get(id!), ...JSON.parse(String(init.body)).properties });
+      const { properties } = JSON.parse(String(init.body));
+      patches.push(properties);
+      records.set(id!, { ...records.get(id!), ...properties });
     }
     return Response.json({ id, properties: records.get(id!) });
   });
-  return { crm, records, flags };
+  return { crm, records, flags, patches };
 }
 
 test("loads real properties and associated records across pages with an independent Lead error", async () => {
@@ -136,4 +141,24 @@ test("only accepts a stage assigned to the target pipeline", async () => {
     original: { pipeline: "inbound", dealstage: "proposal" },
   });
   expect(records.get("8")).toMatchObject({ pipeline: "other", dealstage: "qualified" });
+});
+
+test.each(["absent", "hidden"] as const)("keeps pipeline read-only when the stage schema is %s", async (stageSchema) => {
+  const { crm, patches } = fixture(stageSchema);
+  const fields = (await crm.read(scope)).deals?.records[0]?.fields;
+  expect(fields?.find(({ role }) => role === "pipeline")).toMatchObject({ editable: false });
+  await expect(crm.update(scope, "deals", "8", {
+    changes: { pipeline: "other" }, original: { pipeline: "inbound" },
+  })).rejects.toMatchObject({ code: "invalid_property" });
+  expect(patches).toEqual([]);
+});
+
+test("excludes an otherwise writable property outside the CRM allowlist", async () => {
+  const { crm, patches } = fixture();
+  const fields = (await crm.read(scope)).contacts?.records[0]?.fields;
+  expect(fields?.some(({ key }) => key === "private_note")).toBe(false);
+  await expect(crm.update({ ...scope, manager: true }, "contacts", "7", {
+    changes: { private_note: "Alterado" }, original: { private_note: "Interno" },
+  })).rejects.toMatchObject({ code: "invalid_property" });
+  expect(patches).toEqual([]);
 });

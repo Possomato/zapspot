@@ -113,7 +113,8 @@ export class HubSpotInboxCrm implements InboxCrm {
     const schema = await this.schema(token, type, () => this.ownerOptions(token).catch(() => undefined));
     const current = await this.readRecord(token, type, id, schema);
     const pipelineKey = schema.find(({ role }) => role === "pipeline")?.property.name;
-    const stageKey = schema.find(({ role }) => role === "stage")?.property.name;
+    const stage = schema.find(({ role }) => role === "stage");
+    const stageKey = stage?.property.name;
     const pipeline = pipelineKey ? changes[pipelineKey] ?? current.properties[pipelineKey] : undefined;
     for (const key of keys) {
       const field = schema.find(({ property }) => property.name === key);
@@ -122,10 +123,10 @@ export class HubSpotInboxCrm implements InboxCrm {
       if (value !== original[key]) throw new InboxCrmError(409, "crm_conflict");
       this.validateValue(field, changes[key]!, value, pipeline);
     }
-    if (pipelineKey && stageKey && Object.hasOwn(changes, pipelineKey) && !Object.hasOwn(changes, stageKey)) {
-      const stage = schema.find(({ role }) => role === "stage");
+    if (pipelineKey && Object.hasOwn(changes, pipelineKey)) {
+      const effectiveStage = stageKey ? changes[stageKey] ?? current.properties[stageKey] : undefined;
       if (!stage?.options?.some(({ value, pipeline: belongsTo }) =>
-        value === current.properties[stageKey] && belongsTo === pipeline)) throw invalid();
+        value === effectiveStage && belongsTo === pipeline)) throw invalid();
     }
 
     await this.request(token, this.objectPath(type, id),
@@ -186,7 +187,7 @@ export class HubSpotInboxCrm implements InboxCrm {
       selected.includes("hubspot_owner_id") && properties.some(({ name }) => name === "hubspot_owner_id")
         ? getOwners() : undefined,
     ]);
-    return selected.flatMap((name) => {
+    const fields = selected.flatMap<FieldSchema>((name) => {
       const prop = properties.find((candidate) => candidate.name === name);
       if (!prop) return [];
       const role = roleByName.get(name);
@@ -220,6 +221,10 @@ export class HubSpotInboxCrm implements InboxCrm {
       return [{ property: prop, input: input ?? "text", role, writable, options, labels: displayLabels,
         lifecycleOrder, metadataUnavailable }];
     });
+    const pipelineField = fields.find(({ role }) => role === "pipeline");
+    const stageField = fields.find(({ role }) => role === "stage");
+    if (pipelineField && !stageField?.writable) pipelineField.writable = false;
+    return fields;
   }
 
   private input(prop: Property, options?: InboxCrmOption[]): InboxCrmField["input"] | undefined {

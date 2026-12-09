@@ -50,6 +50,7 @@ const drafts = new Map();
 
 let demoSession = false;
 let crmSaving = false;
+let activeCrmEditor;
 
 const crmTitles = { contacts: "Contato", deals: "Negócios", leads: "Leads", companies: "Empresa" };
 const recordQuery = new URLSearchParams(location.search);
@@ -94,15 +95,20 @@ function crmRecord(type, record) {
   article.append(title, properties);
   if (record.fields.some((field) => field.editable)) {
     const edit = crmButton("Editar", () => {
-      if (crmSaving) return;
+      if (crmSaving || !confirmDiscardCrm()) return;
+      activeCrmEditor?.close(false);
       const editor = crmEditor(type, record, () => {
-        editor.replaceWith(properties, edit);
-        edit.focus();
+        if (confirmDiscardCrm()) activeCrmEditor.close(true);
       });
-      properties.before(editor);
-      properties.remove();
+      activeCrmEditor = { isDirty: editor.isDirty, close: (focus) => {
+        clearCrmEditor();
+        editor.form.replaceWith(properties, edit);
+        if (focus) edit.focus();
+      } };
+      window.addEventListener("beforeunload", protectCrmDraft);
+      properties.replaceWith(editor.form);
       edit.remove();
-      editor.querySelector("input, select")?.focus();
+      editor.form.querySelector("input, select")?.focus();
     });
     article.append(edit);
   }
@@ -166,6 +172,7 @@ function crmEditor(type, record, close) {
     if (stage) fillOptions(stage.field, stage.control, false);
   });
 
+  const isDirty = () => [...controls.values()].some(({ control, originalInput }) => control.value !== originalInput);
   const actions = node("div", "", "crm-actions");
   const submit = node("button", "Salvar");
   submit.type = "submit";
@@ -223,7 +230,22 @@ function crmEditor(type, record, close) {
       }
     }
   });
-  return form;
+  return { form, isDirty };
+}
+
+function confirmDiscardCrm() {
+  return !activeCrmEditor?.isDirty() || window.confirm("Descartar as alterações do CRM que ainda não foram salvas?");
+}
+
+function protectCrmDraft(event) {
+  if (!crmSaving && !activeCrmEditor?.isDirty()) return;
+  event.preventDefault();
+  event.returnValue = "";
+}
+
+function clearCrmEditor() {
+  activeCrmEditor = undefined;
+  window.removeEventListener("beforeunload", protectCrmDraft);
 }
 
 function parseCrmDate(value) {
@@ -242,7 +264,7 @@ function setCrmSaving(saving) {
 function crmCard(type, group, open) {
   const card = node("details", "", "crm-card");
   card.dataset.crmType = type;
-  card.open = open ?? (group.records.length > 0 || group.state !== "ready");
+  card.open = open ?? (group.records.length > 0 || Boolean(group.nextAfter) || group.state !== "ready");
   const header = node("summary");
   header.append(node("span", crmTitles[type]), node("span", "", "crm-chevron"));
   const content = node("div", "", "crm-card-content");
@@ -258,6 +280,7 @@ function crmCard(type, group, open) {
   for (const record of group.records) content.append(crmRecord(type, record));
   if (group.partial) content.append(node("p", "Alguns registros ou campos não puderam ser consultados.", "crm-empty"));
   if (group.nextAfter) {
+    const cursors = new Set();
     const more = crmButton("Carregar mais", async () => {
       if (crmSaving || !selected) return;
       const epoch = threadEpoch;
@@ -268,7 +291,8 @@ function crmCard(type, group, open) {
       errorLine.classList.add("crm-page-feedback");
       content.append(errorLine);
       try {
-        const query = new URLSearchParams({ objectType: type, after: group.nextAfter });
+        const cursor = group.nextAfter;
+        const query = new URLSearchParams({ objectType: type, after: cursor });
         const page = (await api(endpoint() + "/crm?" + query))[type];
         if (epoch !== threadEpoch || !card.isConnected) return;
         if (page.state !== "ready") throw new Error("CRM page unavailable");
@@ -278,12 +302,18 @@ function crmCard(type, group, open) {
         if (page.partial && !group.partial) more.before(node("p", "Alguns registros ou campos não puderam ser consultados.", "crm-empty"));
         group.records.push(...additional);
         group.partial ||= page.partial;
-        if (page.nextAfter && page.nextAfter !== group.nextAfter) group.nextAfter = page.nextAfter;
-        else more.remove();
-        if (!group.nextAfter && !group.partial && !group.records.length) {
-          content.append(node("p", "Nenhum registro associado.", "crm-empty"));
+        cursors.add(cursor);
+        const repeated = cursors.has(page.nextAfter);
+        group.nextAfter = repeated ? undefined : page.nextAfter;
+        if (!group.nextAfter) more.remove();
+        if (repeated) {
+          errorLine.textContent = "A paginação retornou uma página já consultada. Recarregue os dados.";
+        } else {
+          errorLine.remove();
+          if (!group.nextAfter && !group.partial && !group.records.length) {
+            content.append(node("p", "Nenhum registro associado.", "crm-empty"));
+          }
         }
-        errorLine.remove();
       } catch (error) {
         if (epoch !== threadEpoch || !card.isConnected) return;
         if (error.code === 401) signedOut();
@@ -304,6 +334,7 @@ async function loadCrm(success = "") {
   const id = selected;
   const panel = byId("crm-records");
   const open = new Map([...panel.querySelectorAll("details")].map((card) => [card.dataset.crmType, card.open]));
+  clearCrmEditor();
   panel.replaceChildren(node("p", "Carregando dados do CRM…", "crm-empty"));
   try {
     const groups = await api(endpoint(id) + "/crm");
@@ -324,7 +355,9 @@ async function loadCrm(success = "") {
       : "Não foi possível carregar os dados do CRM.", "crm-empty"));
   } finally {
     if (epoch === threadEpoch) {
-      panel.append(crmButton("Recarregar dados", () => { if (!crmSaving) void loadCrm(); }));
+      panel.append(crmButton("Recarregar dados", () => {
+        if (!crmSaving && confirmDiscardCrm()) void loadCrm();
+      }));
     }
   }
 }
@@ -529,6 +562,7 @@ function resetThread() {
   nextCursor = null;
   byId("messages").replaceChildren();
   byId("crm-records").replaceChildren();
+  clearCrmEditor();
   setCrmSaving(false);
   byId("crm").removeAttribute("href");
   for (const field of ["contact", "contact-phone", "window", "feedback", "template-feedback"]) copy(field, "");
@@ -544,7 +578,7 @@ function resetThread() {
 }
 
 async function openConversation(id) {
-  if (sending || crmSaving || selected === id) return;
+  if (sending || crmSaving || selected === id || !confirmDiscardCrm()) return;
   resetThread();
   selected = id;
   byId("message").value = drafts.get(id) || "";
@@ -608,7 +642,7 @@ function renderHistory(id, older) {
 
 async function loadHistory(older = false, background = false) {
   const id = selected;
-  if (!id || threadLoading || crmSaving) return;
+  if (!id || threadLoading) return;
   const epoch = threadEpoch;
   threadLoading = true;
   byId("older").disabled = true;
@@ -630,7 +664,7 @@ async function loadHistory(older = false, background = false) {
     if (byId("feedback").textContent === historyRefreshPending) copy("feedback", "");
     syncControls();
   } catch (error) {
-    if (epoch !== threadEpoch || crmSaving) return;
+    if (epoch !== threadEpoch) return;
     if (error.code === 403 || error.code === 404) {
       resetThread();
       conversations.delete(id);
@@ -800,7 +834,7 @@ byId("login-form").addEventListener("submit", async (event) => {
   }
 });
 byId("sign-out").addEventListener("click", async () => {
-  if (crmSaving) return;
+  if (crmSaving || !confirmDiscardCrm()) return;
   try {
     await api("/session", "DELETE");
     signedOut();
@@ -810,7 +844,12 @@ byId("sign-out").addEventListener("click", async () => {
 });
 byId("search").addEventListener("input", renderList);
 byId("refresh").addEventListener("click", () => loadList(true));
-byId("return").addEventListener("click", () => { if (!sending && !crmSaving) { resetThread(); renderList(); } });
+byId("return").addEventListener("click", () => {
+  if (!sending && !crmSaving && confirmDiscardCrm()) {
+    resetThread();
+    renderList();
+  }
+});
 byId("show-crm").addEventListener("click", () => {
   toggleCrm(true);
   byId("crm-title").focus();
