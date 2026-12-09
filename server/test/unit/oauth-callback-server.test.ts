@@ -53,3 +53,17 @@ describe("waitForOAuthCallback", () => {
     await new Promise<void>((resolve) => blocker.close(() => resolve()));
   });
 });
+
+
+it("rejects a forged OAuth state and waits for the matching callback", async () => {
+  const port = await getFreePort();
+  let ready!: () => void;
+  const listening = new Promise<void>(resolve => { ready = resolve; });
+  const result = waitForOAuthCallback({ port, expectedState: "random-state", onReady: ready, timeoutMs: 2000 });
+  await listening;
+  const rejected = await fetch(`http://127.0.0.1:${port}/oauth/callback?code=forged&state=wrong`);
+  expect(rejected.status).toBe(400);
+  expect(rejected.headers.get("cache-control")).toBe("no-store");
+  await fetch(`http://127.0.0.1:${port}/oauth/callback?code=valid&state=random-state`);
+  await expect(result).resolves.toEqual({ code: "valid" });
+});

@@ -35,7 +35,7 @@ interface HubSpotErrorBody {
 
 /**
  * Setup/provisioning calls for the custom channel — NOT part of the `HubSpotClient`
- * message-flow port. The smoke script registers the global channel once. The site connects
+ * message-flow port. The smoke script registers the global channel once. The installation CLI connects
  * channel accounts using their own portal OAuth grants.
  *
  * Confirmed in developers.hubspot.com/docs/api-reference/latest/conversations/custom-channels/guide:

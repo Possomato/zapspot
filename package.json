@@ -5,14 +5,13 @@
     "server"
   ],
   "scripts": {
-    "preview:site": "tsx server/scripts/preview-site.ts",
     "dev": "npm run dev -w server",
     "build": "npm run build -w server",
     "test": "npm run test -w server",
-    "migrate:up": "npm run migrate:up -w server",
-    "migrate:down": "npm run migrate:down -w server",
-    "dev:web": "npm --prefix web run dev",
-    "build:web": "npm --prefix web run build",
-    "configure:hubspot": "tsx server/scripts/configure-hubspot.ts"
+    "migrate:up": "node --env-file=.env --import tsx server/scripts/migrate.ts up",
+    "migrate:down": "node --env-file=.env --import tsx server/scripts/migrate.ts down",
+    "configure:hubspot": "tsx server/scripts/configure-hubspot.ts",
+    "start": "npm run start -w server",
+    "setup": "node --env-file=.env --import tsx server/scripts/setup.ts"
   }
 }

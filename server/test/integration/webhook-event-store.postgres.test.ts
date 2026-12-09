@@ -4,14 +4,14 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PostgresWebhookEventStore } from "../../src/adapters/db/postgres-webhook-event-store.js";
 
 /**
- * Runs against a REAL Postgres (the same schema Boni applies via `docker compose up` +
+ * Runs against a REAL Postgres (the schema prepared with
  * `npm run migrate:up`), to prove the `ON CONFLICT ... DO NOTHING` dedup actually behaves the
  * way the in-memory test double assumes it does — partial unique indexes are exactly the kind
  * of thing that's easy to get subtly wrong and have a mock paper over.
  *
  * Skipped (not failed) when TEST_DATABASE_URL isn't set, so `npm test` stays green on a
- * machine with no Postgres running. To run it: start the stack (`docker compose up -d` from
- * the repo root, or the throwaway instance this phase was verified against) and:
+ * machine with no Postgres running. To run it: prepare a disposable database
+ * following guia-agents.md, apply migrations to it, then run from server/:
  *
  *   TEST_DATABASE_URL=postgres://zapspot:zapspot@localhost:5432/zapspot_test npm test -- webhook-event-store.postgres
  *

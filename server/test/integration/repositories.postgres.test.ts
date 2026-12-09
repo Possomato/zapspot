@@ -11,7 +11,7 @@ import { PostgresInboundMediaStore } from "../../src/adapters/db/postgres-inboun
 import { PostgresCardMedia } from "../../src/adapters/db/postgres-card-media.js";
 import { HubSpotOutboundMirror } from "../../src/workers/hubspot-outbound-mirror.js";
 import { PostgresTenantSetup } from "../../src/adapters/db/postgres-tenant-setup.js";
-import { createSiteInbox } from "../../src/application/connect-channel-account.js";
+import { createInboxConnection } from "../../src/application/connect-channel-account.js";
 import type PgBoss from "pg-boss";
 
 /**
@@ -90,7 +90,7 @@ describe.skipIf(!databaseUrl)("Postgres repositories (real Postgres)", () => {
     const findExistingChannelAccount = vi.fn().mockResolvedValue({ id: "remote-account", inboxId: "123" })
       .mockResolvedValueOnce(undefined);
     const connectChannelAccount = vi.fn().mockResolvedValue({ channelAccountId: "remote-account" });
-    const service = createSiteInbox({ pool, appId: "1", token: async () => "fixture-token", hubSpot: { listInboxes, findExistingChannelAccount },
+    const service = createInboxConnection({ pool, appId: "1", token: async () => "fixture-token", hubSpot: { listInboxes, findExistingChannelAccount },
       admin: { connectChannelAccount } });
     try {
       expect(await service.options(tenant!.hubspot_portal_id)).toMatchObject({

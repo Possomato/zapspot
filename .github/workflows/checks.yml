@@ -1,0 +1,27 @@
+name: Node checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck -w server
+      - run: npm run typecheck:scripts -w server
+      - run: npm run build
+      # PostgreSQL integration tests are opt-in through TEST_DATABASE_URL.
+      # CI never receives HubSpot or Meta credentials.
+      - run: npm test

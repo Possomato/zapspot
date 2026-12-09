@@ -6,6 +6,8 @@ export interface OAuthCallbackResult {
 
 export interface WaitForOAuthCallbackOptions {
   port: number;
+  expectedState?: string;
+  onReady?: () => void;
   /** Defaults to "/oauth/callback". */
   path?: string;
   /** Defaults to 5 minutes. */
@@ -35,6 +37,12 @@ export function waitForOAuthCallback(options: WaitForOAuthCallbackOptions): Prom
         return;
       }
 
+      res.setHeader("Cache-Control", "no-store");
+      res.setHeader("Referrer-Policy", "no-referrer");
+      if (options.expectedState && url.searchParams.get("state") !== options.expectedState) {
+        res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" }).end("Invalid OAuth state");
+        return;
+      }
       const error = url.searchParams.get("error");
       if (error) {
         const description = url.searchParams.get("error_description") ?? error;
@@ -53,7 +61,7 @@ export function waitForOAuthCallback(options: WaitForOAuthCallbackOptions): Prom
         return;
       }
 
-      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end("<html><body>Instalado, pode fechar.</body></html>");
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end("<html><body>Autorização recebida. Confira o resultado no terminal.</body></html>");
       settle(() => resolve({ code }));
     });
 
@@ -77,7 +85,7 @@ export function waitForOAuthCallback(options: WaitForOAuthCallbackOptions): Prom
       settle(() => reject(new Error(`Timed out after ${timeoutMs}ms waiting for the OAuth callback on port ${options.port}.`)));
     }, timeoutMs);
 
-    server.listen(options.port, "127.0.0.1");
+    server.listen(options.port, "127.0.0.1", options.onReady);
   });
 }
 

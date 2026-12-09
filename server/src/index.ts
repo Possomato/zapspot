@@ -1,6 +1,5 @@
 import Fastify, { type FastifyBaseLogger } from "fastify";
 import { registerHealthRoute } from "./routes/health.js";
-import { buildSiteOnboarding } from "./adapters/hubspot/site-onboarding.js";
 import { WorkflowSendTemplate } from "./workers/workflow-send-template.js";
 import type { WorkflowSendExecution } from "./routes/workflow-send-template.js";
 import { WhatsAppWorkflowTemplates } from "./adapters/meta/whatsapp-workflow-templates.js";
@@ -31,14 +30,9 @@ import { decrypt } from "./crypto/aes-gcm.js";
 import { ContactCardOwners } from "./adapters/hubspot/contact-card-owners.js";
 import type { ContactWhatsAppCardDeps } from "./routes/contact-whatsapp-card.js";
 import { FakeMetaClient } from "./adapters/meta/fake-meta-client.js";
-import { MetaDirectSetup } from "./adapters/meta/meta-direct-setup.js";
-import { MetaPhoneRegistration } from "./adapters/meta/meta-phone-registration.js";
-import { createConnectWhatsApp } from "./application/connect-whatsapp.js";
 import { RealMetaClient } from "./adapters/meta/real-meta-client.js";
 import { FakeHubSpotClient } from "./adapters/hubspot/fake-hubspot-client.js";
 import { RealHubSpotClient } from "./adapters/hubspot/real-hubspot-client.js";
-import { createSiteInbox } from "./application/connect-channel-account.js";
-import { HubSpotChannelAdmin } from "./adapters/hubspot/hubspot-channel-admin.js";
 import { HubSpotOAuthClient } from "./adapters/hubspot/hubspot-oauth-client.js";
 import { createMetaInboundWorker } from "./workers/meta-inbound-worker.js";
 import { HubSpotOutboundMirror } from "./workers/hubspot-outbound-mirror.js";
@@ -151,31 +145,9 @@ async function main(): Promise<void> {
   };
   const tokens = buildHubSpotTokenStore(env, pool);
   const boss = await createQueue(env.DATABASE_URL, httpOnly, () => logger.error("ZapSpot queue error"));
-  const siteOnboarding = buildSiteOnboarding(env, pool, async (tenantId, db) => {
-    await boss.send(QUEUE_TOPICS.TENANT_PROVISION, { tenantId }, {
-      singletonKey: tenantId,
-      db: { executeSql: (sql, values) => db.query(sql, values) },
-    });
-  });
-  const siteWhatsApp = siteOnboarding && env.HUBSPOT_APP_ID && env.META_CLIENT_MODE === "real" && env.META_APP_ID
-    ? {
-      connect: createConnectWhatsApp({
-        pool, appId: env.HUBSPOT_APP_ID, encryptionKey: env.ENCRYPTION_KEY,
-        meta: new MetaDirectSetup({ appId: env.META_APP_ID, appSecret: env.META_APP_SECRET,
-          apiVersion: env.META_GRAPH_API_VERSION }),
-        register: (phoneId, pin, accessToken) =>
-          new MetaPhoneRegistration({ apiVersion: env.META_GRAPH_API_VERSION, accessToken }).register(phoneId, pin),
-      }),
-    } : undefined;
   const hubSpotClient = buildHubSpotClient(env, tokens);
-  const siteInbox = siteOnboarding && env.HUBSPOT_APP_ID && env.HUBSPOT_CONVERSATIONS_API_VERSION &&
-    hubSpotClient instanceof RealHubSpotClient ? createSiteInbox({
-      pool, appId: env.HUBSPOT_APP_ID, hubSpot: hubSpotClient, token: tenantId => tokens.getValidAccessToken(tenantId),
-      admin: new HubSpotChannelAdmin({ appId: env.HUBSPOT_APP_ID,
-        customChannelsApiVersion: env.HUBSPOT_CUSTOM_CHANNELS_API_VERSION, tokenStore: tokens }),
-    }) : undefined;
   const tenantSetup = new PostgresTenantSetup(pool, env.HUBSPOT_APP_ID);
-  const configuredPortal = /^[1-9]\d*$/.test(env.HUBSPOT_SITE_ALLOWED_PORTALS) ? env.HUBSPOT_SITE_ALLOWED_PORTALS : undefined;
+  const configuredPortal = /^[1-9]\d*$/.test(env.HUBSPOT_PORTAL_ID) ? env.HUBSPOT_PORTAL_ID : undefined;
   const pilotFolderPortal = env.ZAPSPOT_INBOX_AUDIO_MIRROR_PORTAL || configuredPortal || "";
   const uploadForTenant = hubSpotClient instanceof RealHubSpotClient ? async (tenantId: string) => {
     const folderId = await tenantSetup.mirrorFolder(tenantId, pilotFolderPortal, env.ZAPSPOT_INBOX_AUDIO_MIRROR_FOLDER_ID);
@@ -231,10 +203,6 @@ async function main(): Promise<void> {
     tenantDirectory: new PostgresTenantDirectory(pool),
     metaWabaConnections: new PostgresMetaWabaConnectionDirectory(pool),
     contactWhatsAppCard: card,
-    siteOnboarding,
-    siteWhatsApp,
-    siteInbox,
-    siteOperatorName: env.ZAPSPOT_OPERATOR_NAME,
     workflowTemplates: workflow && { origin: new URL(env.PUBLIC_BASE_URL).origin, secret: env.HUBSPOT_CLIENT_SECRET,
       options: workflow.options, enqueue: workflow.enqueue },
   });
@@ -378,7 +346,7 @@ async function main(): Promise<void> {
       } : undefined,
     }),
   );
-  if (siteOnboarding && hubSpotClient instanceof RealHubSpotClient) {
+  if (hubSpotClient instanceof RealHubSpotClient) {
     const provision = createTenantProvisioner({
       store: tenantSetup,
       provisionProperties: async (tenantId) => {

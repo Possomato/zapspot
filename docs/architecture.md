@@ -3,16 +3,26 @@
 ## Instalação independente
 
 Cada empresa opera um portal, um número, apps próprios e um Postgres separado.
-O [Compose self-hosted](../docker-compose.self-hosted.yml) usa um serviço de
-migração que termina antes do Fastify e do worker. O Next encaminha as rotas à
-API privada. O worker e a API usam a mesma fila pg-boss. O proxy do operador
-termina TLS na origem usada pelo OAuth e pelos webhooks.
+A aplicação Node.js executa Fastify e o worker pg-boss no mesmo processo por
+padrão, usando o mesmo Postgres. Migrações são executadas antes do início.
+Não há frontend, site de onboarding, Dockerfile ou Compose distribuído.
+O operador escolhe hospedagem, supervisor, banco e terminação HTTPS.
+Os papéis `--http-only` e `--worker-only` continuam disponíveis para escala.
+A instalação por CLI está em [guia-agents.md](../guia-agents.md).
+OAuth usa callback temporário com state aleatório: localhost em testes ou
+HTTPS com proxy para a porta loopback do setup. O runtime não expõe rotas OAuth.
+Credenciais HubSpot e Meta são persistidas com AES-256-GCM; o setup reutiliza
+as transações e as proteções contra conexões duplicadas do domínio.
+HUBSPOT_PORTAL_ID substitui HUBSPOT_SITE_ALLOWED_PORTALS no espelhamento.
+
+As seções datadas sobre Vercel/Dokploy abaixo são evidências históricas do
+piloto; seus arquivos de infraestrutura não fazem parte da distribuição atual.
 
 O canal personalizado do app e sua conta ligada ao Inbox da HubSpot são
 necessários ao fluxo de mensagens. A caixa da HubSpot recebe e envia mensagens
 do canal. O card autoriza acesso por proprietário do contato ou gestor, usando
 a instalação vinculada ao portal. Para configurar a instância, veja o
-[guia de instalação](self-hosting.md).
+[guia de instalação](../guia-agents.md).
 
 ## Confiabilidade e sincronização do piloto
 
@@ -63,14 +73,14 @@ ser reavaliada quando os demais serviços entrarem no mesmo host. Compilar
 a imagem fora da VPS e publicar a mesma versão para os dois serviços.
 O Postgres gerenciado mantém os dados independentes do disco da VPS.
 
-O `compose.dokploy.yml` prepara duas instâncias com verificações distintas.
+O Compose do piloto (removido da distribuição atual) preparava duas instâncias com verificações distintas.
 O Traefik publica via HTTPS somente a API na porta interna 3000. Usar um
 subdomínio próprio do ZapSpot, autorizado no DNS, separado do painel do
 Dokploy e dos outros projetos. Antes do corte, verificar a restauração
 do backup, o consumo da fila e o comportamento de mídia e FFmpeg. Manter
 uma origem e um worker ativos para o piloto durante a migração. A VPS foi
 usada nesta sessão para sondar externamente o deploy da Vercel.
-[Compose no Dokploy](https://docs.dokploy.com/docs/core/docker-compose).
+[Compose no Dokploy](https://docs.dokploy.com/docs/core/docker-compose) (histórico do piloto).
 [Domínios no Dokploy](https://docs.dokploy.com/docs/core/domains).
 
 ### Como manter as telas sincronizadas
@@ -433,7 +443,7 @@ roda 41, `TEST_DATABASE_URL=... npm test` roda os 46).
   `conversations` separada de `contacts_map`, unicidade por item nos eventos (com
   `ON CONFLICT ... DO NOTHING`, não só um índice único que rejeitaria a requisição toda),
   índices de varredura, `webhook_events_hubspot.signature_valid` nullable.
-- **Migration validada contra Postgres real** (16, mesma versão do `docker-compose.yml`):
+- **Migration validada contra Postgres real** (16, versão usada naquela validação):
   aplicada com sucesso numa instância descartável criada só para este teste (Homebrew,
   removida depois — nada ficou instalado). Resolveu o item "não verificado" da rodada
   anterior E pegou o bug da extensão `.js`/`.cjs` que só um `migrate up` de verdade revelava.
@@ -453,9 +463,9 @@ roda 41, `TEST_DATABASE_URL=... npm test` roda os 46).
 - `.env.example` com todas as variáveis, incluindo `PUBLIC_BASE_URL`, as versões de API e a
   feature flag.
 
-**Como rodar o teste contra Postgres real:** `docker compose up -d` (raiz do repo), depois
-`npm run migrate:up -w server`, depois
-`TEST_DATABASE_URL=postgres://zapspot:zapspot@localhost:5432/zapspot npm test -w server` (ou
+**Como rodar o teste contra Postgres real:** prepare um banco descartável conforme
+[guia-agents.md](../guia-agents.md), aplique `npm run migrate:up` nele e execute
+`TEST_DATABASE_URL=postgres://zapspot:zapspot@localhost:5432/zapspot_test npm test -w server` (ou
 `npm run test:db -w server` para só a suíte de Postgres). Sem `TEST_DATABASE_URL`, essa suíte
 é pulada, não falha.
 
@@ -686,7 +696,7 @@ Isso foi testado em três camadas: (a) unitário, o `InMemoryWebhookEventStore` 
 semântica de dedup; (b) integração com fakes, confirmando que a rota não publica job duplicado;
 (c) **contra Postgres real** (`test/integration/webhook-event-store.postgres.test.ts`, pulado
 sem `TEST_DATABASE_URL`, ver instruções no topo deste documento) — subi uma instância Postgres
-16 descartável (mesma versão do `docker-compose.yml`), apliquei a migration de verdade e rodei
+16 descartável, apliquei a migration de verdade e rodei
 os 5 testes contra ela antes de remover a instância; todos passaram, incluindo o caso de
 `message_status` diferente não ser deduplicado (`sent` e `delivered` do mesmo `wamid` são dois
 eventos válidos) e o de `CHANNEL_ACCOUNT_*` (sem `message_id`) nunca ser deduplicado. Rodar a
@@ -708,7 +718,7 @@ foi usada.
 zapspot/
 ├── CLAUDE.md
 ├── README.md
-├── docker-compose.yml
+├── guia-agents.md
 ├── .env.example
 ├── package.json                      # workspaces: hubspot-project não entra, server sim
 ├── tsconfig.base.json
@@ -751,7 +761,6 @@ zapspot/
     │   │   │   ├── meta.ts            # GET verify + POST events
     │   │   │   └── hubspot-channel.ts # webhookUrl do custom channel
     │   │   ├── workflow-actions/*.ts  # um arquivo por ação, espelhando os hsmeta.json
-    │   │   ├── oauth.ts                # /oauth/install, /oauth/callback
     │   │   └── health.ts
     │   ├── workers/
     │   │   ├── process-inbound-meta.ts
@@ -918,51 +927,27 @@ Cada ação é um `POST` recebido no `actionUrl` declarado em seu `*-hsmeta.json
 | Atualizar opt-in/opt-out | `POST /workflow-actions/update-opt-in` | síncrono | grava em `contacts_map` e na contact property |
 
 ### OAuth
-- `GET /oauth/install` — redireciona para a URL de autorização da HubSpot com `client_id`,
-  `scope`, `redirect_uri`.
-- `GET /oauth/callback` — troca o código no endpoint de tokens configurado por
-  `HUBSPOT_OAUTH_API_VERSION` e salva a autorização criptografada com o tenant.
-  O ambiente de lançamento usa a versão `2026-09`. Instalações existentes
-  sem essa configuração ainda usam o endpoint legado, cuja retirada está
-  marcada para 16 de fevereiro de 2027.
-  [OAuth HubSpot](https://developers.hubspot.com/docs/api-reference/latest/authentication/manage-oauth-tokens) ·
-  [Retirada do OAuth v1](https://developers.hubspot.com/changelog/v1-oauth-api-deprecation)
-- Refresh de token conforme expiração (`expires_at`), via `refresh_token`.
 
-O assistente em `/onboarding` e as rotas OAuth exigem a credencial
-administrativa da instância. O callback exige o estado vinculado ao navegador e
-confere o portal único de `HUBSPOT_SITE_ALLOWED_PORTALS` antes de persistir o
-grant. A sessão assinada vincula o portal às demais etapas. As gravações do
-assistente conferem a origem pública.
+- `npm run setup -- oauth --apply` cria a URL de autorização e recebe o código
+  em `/oauth/callback` num receptor temporário separado da API.
+- A troca usa `HUBSPOT_OAUTH_API_VERSION` e salva tokens criptografados com o
+  tenant. O runtime não oferece `/oauth/install` nem `/oauth/callback`.
+- O refresh continua automático conforme `expires_at`, via `refresh_token`.
+  A versão de referência é `2026-09`; instalações antigas sem a variável ainda
+  usam o endpoint legado, cuja retirada está marcada para 16 de fevereiro de 2027.
+  [OAuth HubSpot](https://developers.hubspot.com/docs/api-reference/latest/authentication/manage-oauth-tokens).
 
-O callback persiste o grant e o job `tenant-provision` na mesma transação
-Postgres. O worker usa o token do tenant e registra em `tenant_setup` a
-conclusão das propriedades e o ID da pasta. As propriedades automáticas
-cobrem Contatos, Empresas e Negócios.
-[Criar propriedade](https://developers.hubspot.com/docs/api-reference/latest/crm/properties/create-property) ·
-[Criar grupo](https://developers.hubspot.com/docs/api-reference/latest/crm/properties/property-groups/create-property).
+A configuração atual é local por CLI, descrita no guia-agents.md. O site e
+as sessões administrativas foram removidos. As proteções de instalação se
+mantêm: portal e app esperados no OAuth, escopos concedidos, criptografia,
+reserva de PIN e exclusão mútua por tenant/número, validação de ativos Meta e
+reutilização da conta do canal existente. O comando status lê apenas estados
+e indicadores, sem tokens ou conteúdo de mensagens.
 
-A busca da pasta exige consentimento para `files.read`. Criação e upload
-requerem `files.write`. O upload usa `access: PRIVATE` e a pasta é vinculada
-ao portal dono. [Files API](https://developers.hubspot.com/docs/api-reference/latest/files/guide).
-
-A conexão direta recebe os IDs do portfólio, WABA e número e o token de
-usuário do sistema no assistente. O servidor valida o app, o token, as
-permissões e o vínculo entre esses ativos. A assinatura do app preserva
-inscrições existentes. O PIN cifrado fica numa reserva antes do registro
-remoto para reaproveitamento em nova tentativa. A confirmação torna o
-número ativo. [Permissões da Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/permissions) ·
-[Registro do número](https://developers.facebook.com/documentation/business-messaging/whatsapp/business-phone-numbers/registration).
-
-O servidor valida o Inbox com o OAuth do mesmo portal e procura uma conta de
-canal remota por número antes de criar uma nova. As respostas roteiam pelo
-portal do evento, pela conta do canal e pelo token Meta daquela conexão.
-Suspensões preservam os registros para reautorização. A HubSpot fica suspensa
-quando o refresh do grant salvo é rejeitado. Em envios com HTTP 401, a
-conexão Meta só é suspensa se ainda tiver o token usado na tentativa.
-[Inboxes](https://developers.hubspot.com/docs/api-reference/latest/conversations/conversations/inbox/get-inboxes) ·
-[Contas de canal](https://developers.hubspot.com/docs/api-reference/latest/conversations/conversations/channel-accounts/get-channel-accounts)
-
+Fontes consultadas em 2026-12-09: [OAuth](https://developers.hubspot.com/docs/apps/developer-platform/build-apps/authentication/oauth/working-with-oauth),
+[Custom Channels](https://developers.hubspot.com/docs/api-reference/latest/conversations/custom-channels/guide),
+[registro Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/business-phone-numbers/registration).
+Localhost HTTP é documentado para testes; instalações fora de teste usam HTTPS.
 
 ### Envio para a Meta (chamadas que nós fazemos)
 - `POST https://graph.facebook.com/{META_GRAPH_API_VERSION}/{phone_number_id}/messages` —

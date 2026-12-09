@@ -3,7 +3,7 @@ import type { HubSpotChannelAdmin } from "../adapters/hubspot/hubspot-channel-ad
 import type { RealHubSpotClient } from "../adapters/hubspot/real-hubspot-client.js";
 import { normalizeCrmPhone } from "../domain/phone.js";
 
-export function createSiteInbox(deps: {
+export function createInboxConnection(deps: {
   pool: Pool;
   appId: string;
   token: (tenantId: string) => Promise<string>;

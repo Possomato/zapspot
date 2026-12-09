@@ -1,7 +1,7 @@
 # Smoke tests (manual only)
 
 Para instalar uma instância própria com os apps da empresa, comece pelo
-[guia self-hosted](../../../docs/self-hosting.md). Os scripts abaixo são testes
+[guia para agentes](../../../guia-agents.md). Os scripts abaixo são testes
 isolados da integração e usam credenciais de teste configuradas separadamente.
 
 Estes scripts fazem chamadas **reais** à Graph API da Meta e à API da HubSpot. Ninguém além
@@ -225,7 +225,7 @@ templates pelo card.
 ## Verificação do release do piloto
 
 - Antes de publicar o app HubSpot, execute
-  `node --import tsx server/scripts/smoke/verify-hubspot-origin.ts https://zapspot-pilot.vercel.app`
+  `node --import tsx server/scripts/smoke/verify-hubspot-origin.ts https://zapspot.example.com`
   na raiz. O comando valida a origem do card, as URLs permitidas, OAuth e
   os endpoints das duas ações. Rode também `hs project validate` na conta
   de teste. Se o deploy pedir confirmação da troca de URLs de workflow,
@@ -240,45 +240,15 @@ templates pelo card.
   resposta no mesmo thread do Inbox nativo e recibo assinado da Meta.
   Use apenas o portal, o número e os usuários de teste.
 
-## Piloto na Vercel
-
-O piloto em `zapspot-pilot.vercel.app` usa Next.js, Fastify e um Daemon com
-pg-boss no mesmo projeto. A API e o Daemon compartilham o banco Neon isolado.
-O smoke com adapters fake usa uma base separada da base integrada ao portal
-e ao número de teste.
-O Dockerfile compila os dois modos, `--http-only` e `--worker-only`. O
-comando habitual do backend executa os dois no mesmo processo para testes
-locais. O Neon Free é usado apenas no piloto.
-
-- Prévia Next.js sem backend: `npm --prefix web ci` e `npm run dev:web`.
-- Para testar a origem única localmente, execute o backend na porta 3000 e inicie
-  o Next na 4173 com `ZAPSPOT_LOCAL_API_ORIGIN=http://localhost:3000 npm --prefix web run dev -- --port 4173`.
-  Se for testar o OAuth, configure a porta pública do Next tanto em `PUBLIC_BASE_URL`
-  quanto em `HUBSPOT_OAUTH_REDIRECT_URI`.
-- Rode a migration do servidor no Neon de teste antes do deploy, usando a URL
-  sem pool quando disponível. Para o deploy use o projeto `zapspot-pilot` e o
-  preset Services. Daemons só é ativado no ambiente Production da Vercel, por
-  isso esse projeto fica dedicado aos dados e contas de teste.
-- A partir da raiz, `node --import tsx server/scripts/smoke/verify-vercel-pilot.ts`
-  usa as configurações do banco Neon e os segredos **sintéticos** do piloto
-  fornecidos pelo ambiente. O script exige os dois modos de adapter em `fake`.
-  Envia eventos assinados e repetidos para as duas rotas e verifica no banco o
-  consumo e o resultado dos jobs. Use `vercel daemons instances ls worker`
-  com CLI versão 64.3 ou superior para verificar a saúde do Daemon.
-- No teste com CRM, selecione um PDF fictício maior que 4,5 MB, baixe-o novamente
-  e compare o tamanho. Confira a visualização, o áudio gravado e a confirmação
-  assinada de entrega. As partes do upload ficam abaixo do limite individual
-  da Function. O download revalida a carteira e usa streaming.
-
 ## Aceite de uma instalação independente
 
 Use uma empresa, um portal HubSpot de teste e um número Meta de teste.
-Siga o [guia self-hosted](../../../docs/self-hosting.md) para migrar,
-registrar o canal, autorizar o app pelo assistente, configurar a WABA da
+Siga o [guia para agentes](../../../guia-agents.md) para migrar,
+registrar o canal, autorizar o app pelo comando `setup oauth`, configurar a WABA da
 empresa e vincular o número ao Inbox de conversas.
 
 1. Confirme que repetir a configuração usa a mesma conta de canal e que
-   o assistente recusa o OAuth de outro portal. Confira a página de status,
+   a instalação recusa o OAuth de outro portal. Confira `setup status`,
    o job de provisionamento e o callback efetivo da Meta.
 2. Envie uma mensagem de teste pelo WhatsApp. Confira o recebimento no
    Inbox HubSpot e responda até observar a entrega no destinatário.

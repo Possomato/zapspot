@@ -1,5 +1,0 @@
-*
-!web/
-web/node_modules/
-web/.next/
-web/.env*

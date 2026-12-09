@@ -12,12 +12,13 @@ const appDirectory = "hubspot-project/src/app";
 const appFile = "app-hsmeta.json";
 
 try {
-  const app: { config: { auth: { redirectUrls: string[] } } } =
+  const app: { config: { permittedUrls: { fetch: string[] } } } =
     JSON.parse(readFileSync(join(appDirectory, appFile), "utf8"));
-  // The first redirect is the public origin. Local smoke callbacks stay intact.
-  const callback = new URL(app.config.auth.redirectUrls[0] ?? "");
-  if (callback.protocol !== "https:" || callback.pathname !== "/oauth/callback") {
-    throw new Error("Invalid public callback");
+  // Replace only the application API origin; OAuth retains local and public callbacks; support stays on GitHub.
+  const previousOrigin = app.config.permittedUrls.fetch.find(value => value !== "https://api.hubapi.com");
+  const callback = new URL(previousOrigin ?? "");
+  if (callback.protocol !== "https:" || callback.origin !== previousOrigin) {
+    throw new Error("Invalid API origin");
   }
   const updates = [
     appFile,

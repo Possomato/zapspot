@@ -1,37 +1,48 @@
 # ZapSpot
 
-Conecte a WhatsApp Cloud API ao Inbox da HubSpot. O ZapSpot é instalado e operado
-pela própria empresa ou por sua agência. Cada instalação usa um portal HubSpot,
-um número WhatsApp, apps próprios e um banco separado. O ZapSpot não cobra mensalidade.
-O operador assume os custos de infraestrutura, HubSpot e Meta.
+Integração self-hosted entre a WhatsApp Cloud API e o Inbox da HubSpot, para
+desenvolvedores e agências HubSpot. A equipe atende no Inbox nativo, no card
+do CRM e nos workflows da HubSpot.
 
-A equipe atende no Inbox nativo da HubSpot. O card do ZapSpot mantém o
-histórico e permite responder pelo registro. Os workflows da HubSpot podem
-enviar texto ou templates conforme a janela de atendimento da Meta.
+Cada empresa opera sua instalação, banco, domínio, app OAuth HubSpot, app Meta
+e número WhatsApp. O ZapSpot não cobra mensalidade; infraestrutura, plano
+HubSpot e uso da Meta podem gerar custos.
 
-## Experimente localmente
+## Instale com sua IA
 
-Com Node.js 22 ou superior, npm e acesso ao repositório privado, execute:
+Clone o repositório e abra a pasta no Claude Code, Codex ou outra ferramenta
+capaz de ler o projeto e executar comandos:
 
 ```sh
 git clone https://github.com/Possomato/zapspot.git
 cd zapspot
-npm ci
-npm run preview:site
 ```
 
-Abra [a prévia local do site](http://127.0.0.1:4173/). A prévia mostra a
-página inicial e dispensa banco, `.env` e contas externas.
+Peça à IA:
 
-## Instale uma instância
+> Leia AGENTS.md e guia-agents.md e me ajude a instalar o ZapSpot em um ambiente
+> de teste. Confira os pré-requisitos, configure os apps e valide o fluxo de
+> mensagens por etapas, sem expor credenciais.
 
-Use Docker Compose, um domínio com HTTPS e contas HubSpot e Meta de teste.
-O [guia de instalação](docs/self-hosting.md) cobre migração do banco, configuração
-dos apps, assistente, primeiro teste e backups. O fluxo de
-mensagens depende de um canal personalizado conectado ao Inbox da HubSpot.
-Confirme a disponibilidade do recurso e dos escopos no seu portal de teste.
+O [guia para agentes](guia-agents.md) também pode ser seguido manualmente.
+Requisitos: Node.js 22+, npm, Postgres e uma origem HTTPS para a integração.
+Você escolhe onde hospedar. A main distribui a integração, sem site ou
+configuração Docker. A variante experimental com Inbox web está em
+[`dev-inbox-web`](https://github.com/Possomato/zapspot/tree/dev-inbox-web).
 
-Veja [o estado da validação](docs/status.md).
+## Desenvolvimento
+
+```sh
+npm ci
+# Prepare .env e um banco conforme o guia antes de migrar ou iniciar.
+npm run build
+npm run dev
+```
+
+Consulte [o estado da validação](docs/status.md) e
+[a arquitetura](docs/architecture.md). Disponibilidade de Custom Channels,
+escopos e plano HubSpot precisa ser confirmada no portal de teste. Apps e
+contas próprias continuam sujeitos às regras e verificações das plataformas.
 
 ## Licença
 

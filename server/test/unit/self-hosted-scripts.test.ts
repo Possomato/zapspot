@@ -41,15 +41,16 @@ test("configures every HubSpot URL and can change the origin again", () => {
       readFileSync(join(directory, "hubspot-project/src/app", path), "utf8"),
     );
     const { auth, permittedUrls, support } = read("app-hsmeta.json").config;
-    expect(auth.redirectUrls).toContain(origin + "/oauth/callback");
-    expect(auth.redirectUrls).toContain("http://localhost:3000/oauth/callback");
-    expect(auth.redirectUrls).not.toContain("https://first.example.com/oauth/callback");
+    expect(auth.redirectUrls).toEqual([
+      origin + "/oauth/callback", "http://localhost:3104/oauth/callback",
+      "http://localhost:3000/oauth/callback", "http://localhost:3103/oauth/callback",
+    ]);
     expect(permittedUrls).toEqual({
       fetch: ["https://api.hubapi.com", origin], iframe: [origin], img: [origin],
     });
     expect(support).toMatchObject({
-      documentationUrl: origin + "/ajuda/instalacao",
-      supportUrl: origin + "/ajuda/suporte",
+      documentationUrl: "https://github.com/Possomato/zapspot/blob/main/guia-agents.md",
+      supportUrl: "https://github.com/Possomato/zapspot/issues",
     });
     expect(read("cards/contact-card-config.json").apiOrigin).toBe(origin);
     expect(read("workflow-actions/send-whatsapp-text-hsmeta.json").config.actionUrl)

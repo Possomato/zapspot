@@ -37,16 +37,8 @@ describe("loadEnv", () => {
     expect(env.HUBSPOT_CLIENT_MODE).toBe("fake");
   });
 
-  it("requires a long administrator password when onboarding is enabled", () => {
-    const enabled = { ...VALID_ENV, HUBSPOT_SITE_ONBOARDING_ENABLED: "true", HUBSPOT_SITE_ALLOWED_PORTALS: "123" };
-    expect(() => loadEnv(enabled)).toThrow(/ZAPSPOT_ADMIN_PASSWORD/);
-    expect(() => loadEnv({ ...enabled, ZAPSPOT_ADMIN_PASSWORD: "a".repeat(23) })).toThrow(/ZAPSPOT_ADMIN_PASSWORD/);
-    expect(loadEnv({ ...enabled, ZAPSPOT_ADMIN_PASSWORD: "a".repeat(24) }).ZAPSPOT_ADMIN_PASSWORD).toBe("a".repeat(24));
-  });
-
-  it.each(["", "*", "123,456"])("requires a single portal when onboarding uses %j", portal => {
-    expect(() => loadEnv({ ...VALID_ENV, HUBSPOT_SITE_ONBOARDING_ENABLED: "true",
-      ZAPSPOT_ADMIN_PASSWORD: "a".repeat(24), HUBSPOT_SITE_ALLOWED_PORTALS: portal })).toThrow(/HUBSPOT_SITE_ALLOWED_PORTALS/);
+  it.each(["*", "123,456"])("rejects an invalid instance portal %j", portal => {
+    expect(() => loadEnv({ ...VALID_ENV, HUBSPOT_PORTAL_ID: portal })).toThrow(/HUBSPOT_PORTAL_ID/);
   });
 
   it("coerces the feature flag string to a boolean", () => {

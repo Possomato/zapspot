@@ -1,8 +1,17 @@
 import type { Pool, PoolClient } from "pg";
 import { encrypt } from "../../crypto/aes-gcm.js";
 import type { Env } from "../../config/env.js";
-import type { SiteOnboarding, SiteSetupStatus } from "../../routes/zapspot-site.js";
 import { HubSpotOAuthClient } from "./hubspot-oauth-client.js";
+export interface InstallationStatus {
+  whatsapp: boolean;
+  inbox?: boolean;
+  reconnect?: boolean;
+  properties?: boolean;
+  files?: boolean;
+  filesGranted?: boolean;
+  setupError?: boolean;
+  usesProvisioning?: boolean;
+}
 
 // Keep in sync with config.auth.requiredScopes in the HubSpot app manifest.
 const requiredScopes = [
@@ -11,24 +20,21 @@ const requiredScopes = [
   "crm.objects.deals.read", "crm.objects.companies.read",
 ];
 
-export function buildSiteOnboarding(
+export function buildInstallation(
   env: Env, pool: Pool, enqueueProvision?: (tenantId: string, db: PoolClient) => Promise<void>,
-): SiteOnboarding | undefined {
-  if (env.HUBSPOT_SITE_ONBOARDING_ENABLED !== "true" || env.HUBSPOT_CLIENT_MODE !== "real") return;
+) {
+  if (env.HUBSPOT_CLIENT_MODE !== "real") throw new Error("Installation requires real HubSpot mode");
   const { HUBSPOT_APP_ID: appId, HUBSPOT_OAUTH_REDIRECT_URI: redirectUri, HUBSPOT_CLIENT_SECRET: signingSecret } = env;
   const redirect = new URL(redirectUri);
-  const permittedOrigin = redirect.protocol === "https:" ||
-    (redirect.protocol === "http:" && redirect.hostname === "localhost" && env.NODE_ENV !== "production");
-  if (!appId || !/^[1-9]\d*$/.test(appId) || !permittedOrigin ||
-      redirect.origin !== new URL(env.PUBLIC_BASE_URL).origin ||
+  const localCallback = redirect.protocol === "http:" && redirect.hostname === "localhost" &&
+    Boolean(redirect.port) && env.NODE_ENV !== "production";
+  const publicCallback = redirect.protocol === "https:" && redirect.origin === new URL(env.PUBLIC_BASE_URL).origin;
+  if (!appId || !/^[1-9]\d*$/.test(appId) || !(localCallback || publicCallback) ||
       redirect.pathname !== "/oauth/callback" || redirect.search || redirect.hash || redirect.username || redirect.password) {
-    throw new Error("ZapSpot onboarding requires a valid HubSpot app and OAuth callback");
+    throw new Error("Installation requires an app ID and an HTTPS callback, or localhost for testing");
   }
-  const portalId = env.HUBSPOT_SITE_ALLOWED_PORTALS;
-  const adminPassword = env.ZAPSPOT_ADMIN_PASSWORD;
-  if (!/^[1-9]\d{0,18}$/.test(portalId) || !adminPassword || adminPassword.trim().length < 24) {
-    throw new Error("ZapSpot onboarding requires one configured portal and an administrator password");
-  }
+  const portalId = env.HUBSPOT_PORTAL_ID;
+  if (!portalId) throw new Error("Installation requires HUBSPOT_PORTAL_ID");
   const usesProvisioning = Boolean(enqueueProvision);
   // Granular replacement for the legacy `automation` scope (custom workflow actions and callbacks).
   const workflowScopes = ["workflows.all.read", "workflows.all.write", "workflows.all.delete",
@@ -44,9 +50,9 @@ export function buildSiteOnboarding(
   });
 
   return {
-    adminPassword, portalId, clientId: env.HUBSPOT_CLIENT_ID, redirectUri, signingSecret, scopes,
+    portalId, clientId: env.HUBSPOT_CLIENT_ID, redirectUri, scopes,
     optionalScopes,
-    async install(code) {
+    async install(code: string) {
       const tokens = await client.exchangeCodeForTokens(code);
       const grantedScopes = tokens.scopes ?? [];
       if (tokens.portalId !== portalId ||
@@ -88,24 +94,9 @@ export function buildSiteOnboarding(
         db.release();
       }
     },
-    retryProvision: enqueueProvision ? async (requestedPortalId) => {
-      if (requestedPortalId !== portalId) return;
-      const db = await pool.connect();
-      try {
-        const result = await db.query<{ id: string }>(
-          `select t.id from tenants t join tenant_setup s on s.tenant_id = t.id
-           where t.hubspot_portal_id = $1 and t.hubspot_app_id = $2 and t.status = 'active'
-             and s.last_error is not null`, [portalId, appId],
-        );
-        const tenant = result.rows[0];
-        if (tenant) await enqueueProvision(tenant.id, db);
-      } finally {
-        db.release();
-      }
-    } : undefined,
-    async status(requestedPortalId) {
+    async status(requestedPortalId: string) {
       if (requestedPortalId !== portalId) return null;
-      const result = await pool.query<SiteSetupStatus>(
+      const result = await pool.query<InstallationStatus>(
         `select
            $3::boolean as "usesProvisioning",
            s.properties_ready_at is not null as properties,

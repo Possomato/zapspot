@@ -60,3 +60,18 @@ describe("runtime probes", () => {
     }
   });
 });
+
+
+describe("integration runtime without a website", () => {
+  it("does not expose the removed website or administration routes", async () => {
+    const { app } = buildTestApp();
+    try {
+      for (const url of ["/", "/onboarding", "/oauth/install", "/oauth/callback", "/api/instance",
+        "/inbox", "/site/styles.css", "/ajuda/instalacao"]) {
+        expect((await app.inject(url)).statusCode, url).toBe(404);
+      }
+      expect((await app.inject("/health")).statusCode).toBe(200);
+      expect((await app.inject("/webhooks/meta?hub.mode=subscribe&hub.verify_token=test-meta-verify-token&hub.challenge=ok")).statusCode).toBe(200);
+    } finally { await app.close(); }
+  });
+});

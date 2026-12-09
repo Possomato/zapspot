@@ -24,12 +24,10 @@ for (const [key, urls] of Object.entries(app.permittedUrls)) {
   const publicUrls = urls.filter(url => key !== "fetch" || url !== "https://api.hubapi.com");
   if (publicUrls.length !== 1 || publicUrls[0] !== expected) mismatches.push(`permittedUrls.${key}`);
 }
-const publicRedirects = app.auth.redirectUrls.filter(url => new URL(url).protocol === "https:");
-if (publicRedirects.length !== 1 || publicRedirects[0] !== expected + "/oauth/callback") {
-  mismatches.push("OAuth callback");
+if (!app.auth.redirectUrls.includes(expected + "/oauth/callback") ||
+    !app.auth.redirectUrls.includes("http://localhost:3104/oauth/callback")) {
+  mismatches.push("local OAuth callback");
 }
-requireUrl("installation guide", app.support.documentationUrl, "/ajuda/instalacao");
-requireUrl("support page", app.support.supportUrl, "/ajuda/suporte");
 requireUrl("card API", readJson<{ apiOrigin: string }>("cards/contact-card-config.json").apiOrigin);
 
 const text = readJson<{ config: { actionUrl: string } }>("workflow-actions/send-whatsapp-text-hsmeta.json");

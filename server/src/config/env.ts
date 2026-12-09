@@ -30,10 +30,7 @@ const envSchema = z.object({
   HUBSPOT_CLIENT_ID: z.string().min(1),
   HUBSPOT_CLIENT_SECRET: z.string().min(1),
   HUBSPOT_OAUTH_REDIRECT_URI: z.string().min(1),
-  HUBSPOT_SITE_ONBOARDING_ENABLED: z.enum(["true", "false"]).default("false"),
-  HUBSPOT_SITE_ALLOWED_PORTALS: z.string().regex(/^(?:[1-9]\d{0,18})?$/).default(""),
-  ZAPSPOT_ADMIN_PASSWORD: z.string().default(""),
-  ZAPSPOT_OPERATOR_NAME: z.string().trim().max(200).default(""),
+  HUBSPOT_PORTAL_ID: z.string().regex(/^(?:[1-9]\d{0,18})?$/).default(""),
   ZAPSPOT_INBOX_AUDIO_MIRROR_PORTAL: z.string().regex(/^(?:[1-9]\d{0,18})?$/).default(""),
   ZAPSPOT_INBOX_AUDIO_MIRROR_FOLDER_ID: z.string().regex(/^(?:[1-9]\d{0,18})?$/).default(""),
   HUBSPOT_APP_ID: z.string().optional(),
@@ -72,13 +69,5 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     throw new Error(`Invalid environment configuration: ${details}`);
   }
   const env = result.data;
-  if (env.HUBSPOT_SITE_ONBOARDING_ENABLED === "true") {
-    if (env.ZAPSPOT_ADMIN_PASSWORD.trim().length < 24) {
-      throw new Error("ZAPSPOT_ADMIN_PASSWORD must have at least 24 characters when onboarding is enabled");
-    }
-    if (!env.HUBSPOT_SITE_ALLOWED_PORTALS) {
-      throw new Error("HUBSPOT_SITE_ALLOWED_PORTALS must identify one portal when onboarding is enabled");
-    }
-  }
   return env;
 }

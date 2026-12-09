@@ -3,7 +3,7 @@
 ZapSpot é uma integração self-hosted entre a WhatsApp Cloud API e o Inbox da
 HubSpot via custom channel. Cada empresa opera sua instalação, domínio, banco,
 app OAuth HubSpot, app Meta e número WhatsApp. O runtime preserva o isolamento
-por tenant. Use o [guia de instalação](docs/self-hosting.md) para configurar a
+por tenant. Use o [guia de instalação por IA](guia-agents.md) para configurar a
 instância e seus apps.
 
 A equipe recebe e responde pelo Inbox da HubSpot e pode usar o card do CRM
@@ -12,6 +12,15 @@ uma decisão futura do Boni.
 
 Dono do projeto: Boni, dev HubSpot (Node.js/TypeScript). Respostas em pt-BR, concisas e
 decisivas. Código, nomes de arquivos e identificadores em inglês.
+
+## Instalação por IA
+
+Para instalar, configurar, verificar ou atualizar uma instância, siga
+[guia-agents.md](guia-agents.md). Ele é a fonte do procedimento operacional.
+O projeto distribui a integração Node.js e usa Postgres. A hospedagem e o uso
+de containers são decisões do operador. Não recrie site de onboarding nem
+Inbox web na main. A variante web é preservada em `dev-inbox-web`; não a altere
+como parte de tarefas da main.
 
 ## Como retomar em qualquer chat
 
@@ -70,7 +79,7 @@ Nunca hardcoded no código — sempre lidas via env (`config/env.ts`).
 ## Stack
 
 Node.js 22+, TypeScript estrito, Fastify, Postgres, pg-boss (fila, sem Redis), Zod, Vitest,
-pino, Docker Compose local.
+pino. Node.js e Postgres locais ou gerenciados; hospedagem livre.
 
 ## Arquitetura prevista (resumo)
 

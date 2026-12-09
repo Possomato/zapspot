@@ -10,9 +10,9 @@
       "type": "oauth",
       "redirectUrls": [
         "https://zapspot.example.com/oauth/callback",
+        "http://localhost:3104/oauth/callback",
         "http://localhost:3000/oauth/callback",
-        "http://localhost:3103/oauth/callback",
-        "http://localhost:3104/oauth/callback"
+        "http://localhost:3103/oauth/callback"
       ],
       "requiredScopes": [
         "oauth",
@@ -25,10 +25,22 @@
         "crm.objects.deals.read",
         "crm.objects.companies.read"
       ],
-      "optionalScopes": ["files.write", "files.read", "crm.objects.leads.read"],
-      "conditionallyRequiredScopes": ["crm.schemas.contacts.write", "crm.schemas.companies.write", "crm.schemas.deals.write",
-        "workflows.all.read", "workflows.all.write", "workflows.all.delete", "workflows.all.publish", "workflows.all.trigger",
-        "conversations.write"]
+      "optionalScopes": [
+        "files.write",
+        "files.read",
+        "crm.objects.leads.read"
+      ],
+      "conditionallyRequiredScopes": [
+        "crm.schemas.contacts.write",
+        "crm.schemas.companies.write",
+        "crm.schemas.deals.write",
+        "workflows.all.read",
+        "workflows.all.write",
+        "workflows.all.delete",
+        "workflows.all.publish",
+        "workflows.all.trigger",
+        "conversations.write"
+      ]
     },
     "permittedUrls": {
       "fetch": [
@@ -38,12 +50,14 @@
       "iframe": [
         "https://zapspot.example.com"
       ],
-      "img": ["https://zapspot.example.com"]
+      "img": [
+        "https://zapspot.example.com"
+      ]
     },
     "support": {
       "supportEmail": "support@example.com",
-      "documentationUrl": "https://zapspot.example.com/ajuda/instalacao",
-      "supportUrl": "https://zapspot.example.com/ajuda/suporte"
+      "documentationUrl": "https://github.com/Possomato/zapspot/blob/main/guia-agents.md",
+      "supportUrl": "https://github.com/Possomato/zapspot/issues"
     }
   }
 }
