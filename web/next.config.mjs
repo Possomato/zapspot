@@ -8,7 +8,7 @@ export default {
     const paths = [
       "/onboarding/:path*", "/oauth/:path*",
       "/webhooks/:path*", "/workflow-actions/:path*", "/crm/:path*", "/health",
-      "/ready", "/health/sync", "/inbox", "/api/inbox/:path*", "/site/inbox.js", "/site/inbox.css",
+      "/ready", "/health/sync",
     ];
     return {
       beforeFiles: paths.map(source => ({ source, destination: url.origin + source })),

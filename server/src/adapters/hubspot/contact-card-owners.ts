@@ -20,12 +20,10 @@ export class ContactCardOwners {
     private readonly baseUrl = "https://api.hubapi.com",
   ) {}
 
-  private async get(tenantId: string, path: string, body?: object): Promise<Response> {
+  private async get(tenantId: string, path: string): Promise<Response> {
     const token = await this.tokens.getValidAccessToken(tenantId);
     return fetch(new URL(path, this.baseUrl), {
-      method: body ? "POST" : "GET",
-      headers: { Authorization: `Bearer ${token}`, ...(body ? { "Content-Type": "application/json" } : {}) },
-      body: body ? JSON.stringify(body) : undefined,
+      headers: { Authorization: `Bearer ${token}` },
       redirect: "error",
       signal: AbortSignal.timeout(4500),
     });
@@ -50,31 +48,6 @@ export class ContactCardOwners {
     if (!owner.ok) throw new Error("HubSpot owner lookup failed");
     const { userId, archived } = ownerSchema.parse(await owner.json());
     return { ...contact, ownerUserId: archived || userId == null ? null : String(userId) };
-  }
-
-  async readInboxContacts(tenantId: string, ids: string[], userId: string, manager: boolean) {
-    if (!ids.length) return new Map<string, string>();
-    let ownerId: string | undefined;
-    if (!manager) {
-      const owner = await this.get(tenantId, `/crm/owners/${this.apiVersion}/${encodeURIComponent(userId)}?idProperty=userId`);
-      if (owner.status === 404) return new Map<string, string>();
-      if (!owner.ok) throw new Error("HubSpot inbox owner lookup failed");
-      const data = ownerSchema.extend({ id: z.string() }).parse(await owner.json());
-      if (data.archived || String(data.userId) !== userId) return new Map<string, string>();
-      ownerId = data.id;
-    }
-    const response = await this.get(tenantId, `/crm/objects/${this.apiVersion}/contacts/batch/read`, {
-      properties: ["hubspot_owner_id", "firstname", "lastname"],
-      inputs: ids.map(id => ({ id })),
-    });
-    if (!response.ok) throw new Error("HubSpot inbox contacts lookup failed");
-    const { results } = z.object({ results: z.array(contactSchema.extend({
-      id: z.string(), archived: z.boolean().optional(),
-    })) }).parse(await response.json());
-    return new Map(results
-      .filter(({ archived, properties }) => !archived && (manager || properties.hubspot_owner_id === ownerId))
-      .map(({ id, properties }) => [id, [properties.firstname?.trim(), properties.lastname?.trim()]
-        .filter(Boolean).join(" ")]));
   }
 
   async readAuthorName(tenantId: string, userId: string): Promise<string | undefined> {

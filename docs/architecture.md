@@ -8,12 +8,11 @@ migração que termina antes do Fastify e do worker. O Next encaminha as rotas �
 API privada. O worker e a API usam a mesma fila pg-boss. O proxy do operador
 termina TLS na origem usada pelo OAuth e pelos webhooks.
 
-O canal personalizado do app e sua conta ligada ao Inbox HubSpot são necessários
-ao fluxo de mensagens. O Inbox web é opcional. A autorização de CRM aplica
-carteira e gestão na instância antes de usar o token do portal e, para objetos
-associados, verifica o vínculo atual com o contato. A interface usa schema,
-owners e pipelines da HubSpot. Veja [instalação](self-hosting.md) e
-[contrato do CRM](inbox-crm.md).
+O canal personalizado do app e sua conta ligada ao Inbox da HubSpot são
+necessários ao fluxo de mensagens. A caixa da HubSpot recebe e envia mensagens
+do canal. O card autoriza acesso por proprietário do contato ou gestor, usando
+a instalação vinculada ao portal. Para configurar a instância, veja o
+[guia de instalação](self-hosting.md).
 
 ## Confiabilidade e sincronização do piloto
 
@@ -31,7 +30,6 @@ a Vercel e o Neon já disponíveis para o piloto.
 | O registro tinha mais mensagens que o Inbox Comercial | O espelho por contato excluía templates. A base do piloto também estava uma migration atrás do código de voz. A correção do filtro e a atualização do worker recuperaram o template pendente. A API confirmou o template e a entrada de texto no mesmo thread. | Mesmo artefato para API e worker, migration antes do deploy, teste do filtro por contato, verificação por ID de mensagem e thread e alerta de atraso do espelho. |
 | A republicação falhou mesmo depois de validar o projeto | O deploy nº 55 rejeitou o escopo legado `files`. O deploy nº 56 passou com `files.write` opcional. | Validar, implantar na HubSpot de teste, conferir os escopos concedidos e executar o smoke antes de aceitar um release. |
 | O card pode receber, mas responder pelo Inbox pode falhar | Durante a auditoria, o GET da Custom Channels API confirmou que o `webhookUrl` do canal de teste apontava para um domínio sem DNS. Após a migração, a leitura confirmou a origem estável. | Atualizar o callback do canal existente, confirmar por leitura e validar uma resposta do Inbox até o recibo da Meta. |
-| Workflows e Inbox web ainda têm rotas pendentes | Os hosts dos dois manifestos de workflow falharam no DNS. O túnel atual e o piloto Vercel retornaram 200 em `/health` e 404 em `/inbox` e `/api/inbox/session`. O runtime local estava com o Inbox web desabilitado. O novo deploy encaminha as rotas e assets ao Fastify e o build nº 58 usa a origem estável nas ações. | Validar rotas e flags por superfície. Planejar configuração dos usuários do Inbox web e o roteamento no deploy escolhido. |
 
 Os overrides do número e da WABA da Meta apontam para a origem estável,
 confirmados por leitura. O callback padrão do app ainda usa o endereço
@@ -39,17 +37,16 @@ anterior e afeta campos que seguem a configuração padrão.
 [Precedência dos callbacks na Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/override).
 [Configuração do canal na HubSpot](https://developers.hubspot.com/docs/api-reference/latest/conversations/custom-channels/guide).
 
-A versão publicada atualiza o card com o histórico expandido e revalida
-a lista visível do Inbox web. As telas preservam contexto e rascunho. Em
-falha transitória, mantêm a última leitura autorizada com aviso de
-atualização pendente. Perda de autorização remove o conteúdo da tela.
+O card atualiza o histórico expandido e preserva contexto e rascunho. Em
+falha transitória, mantém a última leitura autorizada com aviso de atualização
+pendente. Perda de autorização remove o conteúdo da tela.
 
 ### Opções avaliadas para o piloto
 
 | Opção | Onde se encaixa |
 | --- | --- |
-| **Render com serviços persistentes** | Proposta para o piloto integrado. Um Web Service com Fastify serve o Inbox web e recebe chamadas em domínio próprio. Um Background Worker com pg-boss usa a mesma imagem e a mesma base gerenciada em rede privada. Usar Postgres com recuperação pontual e testar a restauração. O site de marketing pode continuar na Vercel. |
-| **Vercel Services + Daemon + Neon** | Menor mudança de infraestrutura inicial. A implantação existente demonstrou fila e recuperação com adapters fake. O Daemon está em beta e roda em deployments Production. Antes do corte, corrigir rewrites do Inbox, conferir planos e repetir com o portal e o número de teste, incluindo mídia. |
+| **Render com serviços persistentes** | Proposta para o piloto integrado. Um Web Service com Fastify serve a API e recebe chamadas em domínio próprio. Um Background Worker com pg-boss usa a mesma imagem e a mesma base gerenciada em rede privada. Usar Postgres com recuperação pontual e testar a restauração. O site de marketing pode continuar na Vercel. |
+| **Vercel Services + Daemon + Neon** | Menor mudança de infraestrutura inicial. A implantação existente demonstrou fila e recuperação com adapters fake. O Daemon está em beta e roda em deployments Production. Antes do corte, corrigir o roteamento dos webhooks e ações, conferir planos e repetir com o portal e o número de teste, incluindo mídia. |
 | **Cloudflare Tunnel nomeado** | Ponte para um teste controlado. O hostname fica estável, mas o computador, a conexão de internet, o Postgres e o worker locais continuam no caminho crítico. |
 
 [Workers do Render](https://render.com/docs/background-workers) ·
@@ -78,8 +75,7 @@ usada nesta sessão para sondar externamente o deploy da Vercel.
 
 ### Como manter as telas sincronizadas
 
-- Usar o Postgres como fonte do histórico do ZapSpot. Card e Inbox web leem
-  a mesma mensagem por tenant, canal e contato. O Inbox Comercial é uma
+- Usar o Postgres como fonte do histórico do ZapSpot. O card lê a mensagem por tenant, canal e contato. O Inbox Comercial é uma
   projeção confirmada pelos IDs de mensagem e conversa devolvidos pela
   HubSpot. A HubSpot continua dona da atribuição e do estado nativo do
   atendimento. A janela do WhatsApp e os recibos vêm da Meta.
@@ -128,9 +124,9 @@ usada nesta sessão para sondar externamente o deploy da Vercel.
    depois do corte. Se houver sobreposição de receptores, usar a mesma
    persistência e manter deduplicação. Evitar duas bases operacionais.
 3. Validar texto recebido, resposta pelo Inbox Comercial, saída pelo card
-   e pelo Inbox web, template e os dois workflows no portal e número de
+   e pelo Inbox nativo, template e os dois workflows no portal e número de
    teste. Conferir o mesmo thread quando aplicável, recibo da Meta e uma
-   única entrega. Abrir o card expandido e a lista do Inbox web durante
+   única entrega. Abrir o card expandido e o Inbox da HubSpot durante
    um envio para verificar o comportamento sem recarga manual.
 4. Parar e religar o worker durante um teste. Conferir evento persistido,
    alerta, retomada e deduplicação. Testar falha de DNS, erro transitório
@@ -1118,14 +1114,12 @@ conexão Meta só é suspensa se ainda tiver o token usado na tentativa.
 
 ## Espelhamento de saídas na Caixa de Entrada
 
-Com `ZAPSPOT_INBOX_PORTAL` ativo, o Inbox web utiliza o mesmo histórico, janela de
-atendimento, consentimento e fila de mídia do card. A lista cruza contatos que têm
-mensagens no Postgres com uma leitura em lote dos proprietários no CRM. Cada acesso ao
-histórico, anexo ou envio revalida a carteira. O piloto usa uma chave individual aleatória
-por ID de usuário da HubSpot e guarda apenas seu hash na configuração. A sessão assinada
-expira em oito horas. Remover ou rotacionar o hash invalida a sessão nas novas requisições.
+Com o card ou as ações de workflow ativos e um único portal configurado,
+o worker espelha as saídas desse tenant no Inbox nativo da HubSpot. O
+escopo legado por contato continua disponível via
+`HUBSPOT_OUTBOUND_MIRROR_CONTACT`.
 
-O worker pode espelhar texto e templates de todo o portal piloto. Quando a pasta privada da
+O worker pode espelhar texto e templates de todo o portal da instância. Quando a pasta privada da
 HubSpot estiver configurada, o worker também publica a gravação enviada à Meta. Os bytes
 são enviados como `PRIVATE`, o ID do arquivo é persistido e o post da mensagem usa
 `fileUsageType: VOICE_RECORDING`. Uma repetição do post reutiliza o ID do arquivo. Gravações

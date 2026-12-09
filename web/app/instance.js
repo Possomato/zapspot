@@ -1,7 +1,7 @@
 export async function getInstance() {
   const operatorName = process.env.ZAPSPOT_OPERATOR_NAME?.trim() || null;
   const backend = process.env.ZAPSPOT_LOCAL_API_ORIGIN;
-  if (!backend) return { operatorName, webInboxEnabled: false };
+  if (!backend) return { operatorName };
 
   try {
     const response = await fetch(new URL("/api/instance", backend), {
@@ -9,15 +9,10 @@ export async function getInstance() {
     });
     if (response.ok) {
       const instance = await response.json();
-      if (typeof instance.webInboxEnabled === "boolean") {
-        return {
-          operatorName: typeof instance.operatorName === "string" ? instance.operatorName : operatorName,
-          webInboxEnabled: instance.webInboxEnabled,
-        };
-      }
+      return { operatorName: typeof instance.operatorName === "string" ? instance.operatorName : operatorName };
     }
   } catch {
     // The public pages remain available if the API is starting or unreachable.
   }
-  return { operatorName, webInboxEnabled: null };
+  return { operatorName };
 }

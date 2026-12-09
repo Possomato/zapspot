@@ -96,7 +96,7 @@ function html(reply: FastifyReply, title: string, content: string) {
 export function registerZapSpotSite(
   app: FastifyInstance, onboarding?: SiteOnboarding, whatsApp?: SiteWhatsApp,
   inbox?: ReturnType<typeof createSiteInbox>,
-  site: { operatorName?: string; webInboxEnabled?: boolean } = {},
+  site: { operatorName?: string } = {},
 ) {
   const assets = [
     ["/site/styles.css", "styles.css", "text/css; charset=utf-8"],
@@ -108,16 +108,14 @@ export function registerZapSpotSite(
     app.get(path, async (_request, reply) => reply.type(mimeType).header("X-Content-Type-Options", "nosniff")
       .header("Cache-Control", "no-cache").send(await readFile(new URL(file, folder))));
   }
-  const instance = { operatorName: site.operatorName || null, webInboxEnabled: Boolean(site.webInboxEnabled) };
+  const instance = { operatorName: site.operatorName || null };
   app.get("/api/instance", async (_request, reply) =>
     reply.header("Cache-Control", "no-store").send(instance));
   app.get("/", async (_request, reply) => {
     const home = await readFile(new URL("index.html", folder), "utf8");
     return reply.type("text/html; charset=utf-8").header("Cache-Control", "no-cache").send(home
       .replace("<!-- operator -->", () => instance.operatorName
-        ? "Operada por <strong>" + escapeHtml(instance.operatorName) + "</strong>" : "Operador a configurar")
-      .replace("<!-- inbox -->", instance.webInboxEnabled
-        ? '<a class="text-link" href="/inbox">Abrir Inbox web</a>' : "<span>Inbox web desabilitado</span>"));
+        ? "Operada por <strong>" + escapeHtml(instance.operatorName) + "</strong>" : "Operador a configurar"));
   });
   void app.register(async setup => {
     const expected = onboarding && createHash("sha256").update("admin:" + onboarding.adminPassword).digest();

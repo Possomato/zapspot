@@ -16,16 +16,17 @@ const origin = "https://zapspot.example";
 const payload = { token: "fixture-meta-token", wabaId: "10", phoneNumberId: "20", businessId: "30" };
 
 describe("ZapSpot site onboarding", () => {
-  it("shows disabled setup and Inbox status and leaves commercial routes unavailable", async () => {
+  it("offers instance setup and leaves removed surfaces unavailable", async () => {
     const app = Fastify();
     registerZapSpotSite(app);
     try {
       const home = (await app.inject("/")).body;
-      expect(home).toContain("Inbox web desabilitado");
+      expect(home).toContain("Configurar instância");
       expect(home).not.toContain("R$");
       expect((await app.inject("/onboarding")).statusCode).toBe(503);
       expect((await app.inject("/oauth/install")).statusCode).toBe(503);
-      for (const url of ["/checkout", "/conta", "/admin/billing", "/site/whatsapp-signup.js"]) {
+      for (const url of ["/checkout", "/conta", "/admin/billing", "/site/whatsapp-signup.js",
+        "/inbox", "/api/inbox/session", "/site/inbox.js", "/site/inbox.css"]) {
         expect((await app.inject(url)).statusCode).toBe(404);
       }
       expect((await app.inject({ method: "POST", url: "/webhooks/stripe" })).statusCode).toBe(404);
@@ -36,14 +37,14 @@ describe("ZapSpot site onboarding", () => {
 
   it("exposes only public instance details for the independently hosted web process", async () => {
     const app = Fastify();
-    registerZapSpotSite(app, undefined, undefined, undefined, { operatorName: "<Company>", webInboxEnabled: true });
+    registerZapSpotSite(app, undefined, undefined, undefined, { operatorName: "<Company>" });
     try {
       const status = await app.inject("/api/instance");
       expect(status.statusCode).toBe(200);
-      expect(status.json()).toEqual({ operatorName: "<Company>", webInboxEnabled: true });
+      expect(status.json()).toEqual({ operatorName: "<Company>" });
       const home = (await app.inject("/")).body;
       expect(home).toContain("&lt;Company&gt;");
-      expect(home).toContain('href="/inbox"');
+      expect(home).not.toContain('href="/inbox"');
     } finally {
       await app.close();
     }
@@ -210,14 +211,17 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("ZapSpot site OAuth with Postgre
     try {
       const start = await app.inject({ url: "/oauth/install", headers: { authorization } });
       const destination = new URL(start.headers.location!);
-      expect(destination.searchParams.get("scope")!.split(" ")).toEqual(expect.arrayContaining([
+      const scopes = destination.searchParams.get("scope")!.split(" ");
+      expect(scopes).toEqual(expect.arrayContaining([
         "crm.schemas.contacts.write", "crm.schemas.companies.write", "crm.schemas.deals.write",
         "workflows.all.write", "workflows.all.trigger", "conversations.write",
-        "crm.objects.deals.write", "crm.objects.companies.write",
+        "crm.objects.deals.read", "crm.objects.companies.read",
       ]));
+      expect(scopes).not.toContain("crm.objects.deals.write");
+      expect(scopes).not.toContain("crm.objects.companies.write");
       expect(destination.searchParams.get("scope")).not.toContain("crm.objects.leads.");
       expect(destination.searchParams.get("optional_scope")?.split(" ")).toEqual([
-        "crm.objects.leads.read", "crm.objects.leads.write", "files.write", "files.read",
+        "crm.objects.leads.read", "files.write", "files.read",
       ]);
       const state = start.cookies[0]!;
       const callback = await app.inject({

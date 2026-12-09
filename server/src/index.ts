@@ -1,4 +1,3 @@
-import { buildWebInbox } from "./adapters/db/postgres-web-inbox.js";
 import Fastify, { type FastifyBaseLogger } from "fastify";
 import { registerHealthRoute } from "./routes/health.js";
 import { buildSiteOnboarding } from "./adapters/hubspot/site-onboarding.js";
@@ -176,8 +175,8 @@ async function main(): Promise<void> {
         customChannelsApiVersion: env.HUBSPOT_CUSTOM_CHANNELS_API_VERSION, tokenStore: tokens }),
     }) : undefined;
   const tenantSetup = new PostgresTenantSetup(pool, env.HUBSPOT_APP_ID);
-  const pilotFolderPortal = env.ZAPSPOT_INBOX_AUDIO_MIRROR_PORTAL || env.ZAPSPOT_INBOX_PORTAL ||
-    (/^[1-9]\d*$/.test(env.HUBSPOT_SITE_ALLOWED_PORTALS) ? env.HUBSPOT_SITE_ALLOWED_PORTALS : "");
+  const configuredPortal = /^[1-9]\d*$/.test(env.HUBSPOT_SITE_ALLOWED_PORTALS) ? env.HUBSPOT_SITE_ALLOWED_PORTALS : undefined;
+  const pilotFolderPortal = env.ZAPSPOT_INBOX_AUDIO_MIRROR_PORTAL || configuredPortal || "";
   const uploadForTenant = hubSpotClient instanceof RealHubSpotClient ? async (tenantId: string) => {
     const folderId = await tenantSetup.mirrorFolder(tenantId, pilotFolderPortal, env.ZAPSPOT_INBOX_AUDIO_MIRROR_FOLDER_ID);
     if (!folderId) return undefined;
@@ -218,7 +217,7 @@ async function main(): Promise<void> {
     }) : undefined;
 
   const card = buildContactWhatsAppCard(env, pool, tokens, media);
-  const webInbox = buildWebInbox(env, pool, tokens, card);
+  const mirrorPortal = card || workflow ? configuredPortal : undefined;
   const app = workerOnly ? Fastify({ loggerInstance: logger }) : buildApp({
     logger,
     healthChecks,
@@ -232,7 +231,6 @@ async function main(): Promise<void> {
     tenantDirectory: new PostgresTenantDirectory(pool),
     metaWabaConnections: new PostgresMetaWabaConnectionDirectory(pool),
     contactWhatsAppCard: card,
-    webInbox,
     siteOnboarding,
     siteWhatsApp,
     siteInbox,
@@ -289,7 +287,7 @@ async function main(): Promise<void> {
     run();
   }
 
-  if (!httpOnly && outboundMirror && (env.HUBSPOT_OUTBOUND_MIRROR_CONTACT || webInbox) && env.HUBSPOT_APP_ID) {
+  if (!httpOnly && outboundMirror && (env.HUBSPOT_OUTBOUND_MIRROR_CONTACT || mirrorPortal) && env.HUBSPOT_APP_ID) {
     const [portalId, contactId] = env.HUBSPOT_OUTBOUND_MIRROR_CONTACT.split(":");
     const appId = env.HUBSPOT_APP_ID;
     const history = new PostgresContactCardHistory(pool);
@@ -299,8 +297,8 @@ async function main(): Promise<void> {
     const publish = outboundMirror.publishNext.bind(outboundMirror);
     function run() {
       running = (async () => {
-        const pendingScopes: { portal: string; contact?: string }[] = webInbox ? [{ portal: webInbox.portalId, contact: undefined }] : [];
-        if (portalId && contactId && portalId !== webInbox?.portalId) pendingScopes.push({ portal: portalId, contact: contactId });
+        const pendingScopes: { portal: string; contact?: string }[] = mirrorPortal ? [{ portal: mirrorPortal }] : [];
+        if (portalId && contactId && portalId !== mirrorPortal) pendingScopes.push({ portal: portalId, contact: contactId });
         for (const scope of pendingScopes) {
           const tenantId = await history.findTenant(scope.portal, appId);
           if (!tenantId) continue;

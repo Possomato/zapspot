@@ -222,34 +222,6 @@ fechada após o template e que o campo de texto é liberado quando o contato
 responde. Confirme também que um usuário fora da carteira não lista nem envia
 templates pelo card.
 
-## Inbox web do ZapSpot
-
-Para abrir a demonstração local com contatos fictícios, use `npm run preview:site -- --inbox`
-na raiz e acesse `http://127.0.0.1:4174/inbox`. O ID é `1` e a chave de demonstração é a
-letra `a` repetida 64 vezes. Essa instância fica em loopback, mantém os dados em memória e
-simula os envios. O gravador local usa o microfone após a permissão do navegador.
-
-Para o aceite integrado, use apenas o portal e o número de teste:
-
-1. Aplique todas as migrações no banco de teste. Use a origem HTTPS da
-   instância e configure o mesmo ID em `ZAPSPOT_INBOX_PORTAL` e
-   `HUBSPOT_SITE_ALLOWED_PORTALS`. Habilite card, mídia e adapters reais e confirme
-   que há um único canal WhatsApp ativo nesse portal.
-2. Cadastre em `ZAPSPOT_INBOX_USERS` uma entrada `userId:hash` por atendente autorizado,
-   separada por vírgula. Use o ID de usuário da HubSpot, não o ID do proprietário. Cada
-   chave deve ser uma sequência hex minúscula de 64 caracteres, gerada de 32 bytes
-   aleatórios. Guarde na configuração somente o SHA-256 hex **do texto** dessa chave e
-   entregue a chave por um canal privado. Para espelhar voz, configure o ID da pasta
-   em `ZAPSPOT_INBOX_AUDIO_MIRROR_FOLDER_ID` e confira o escopo `files.write` na autorização
-   HubSpot do portal de teste. Use a mídia sintética ou gravação de teste nessa pasta.
-3. Receba uma mensagem do número autorizado para abrir uma conversa. Entre como o
-   proprietário e depois como outro vendedor. O segundo deve ficar sem acesso à conversa,
-   inclusive pela URL direta da API. Valide o texto e um template aprovado com opt-in.
-4. Grave, ouça e envie um trecho curto. Confirme uma nota de voz no WhatsApp e um anexo
-   reproduzível no mesmo thread da HubSpot. Reprocesse a publicação, confirme que a Meta
-   recebeu um único envio e verifique o estado de fila no histórico. Confirme também que
-   uma janela expirada bloqueia o envio de texto livre e áudio.
-
 ## Verificação do release do piloto
 
 - Antes de publicar o app HubSpot, execute
@@ -264,8 +236,8 @@ Para o aceite integrado, use apenas o portal e o número de teste:
   isolado, pare o worker, espere o heartbeat vencer, confira 503 de sync e
   200 de readiness. Religue e confirme o consumo sem duplicatas.
 - Depois de trocar a origem, confirme por leitura o callback do canal
-  HubSpot e os overrides da Meta. Confira login no Inbox web, histórico
-  assinado do card, resposta no mesmo thread e recibo assinado da Meta.
+  HubSpot e os overrides da Meta. Confira histórico assinado do card,
+  resposta no mesmo thread do Inbox nativo e recibo assinado da Meta.
   Use apenas o portal, o número e os usuários de teste.
 
 ## Piloto na Vercel
@@ -310,10 +282,6 @@ empresa e vincular o número ao Inbox de conversas.
    o job de provisionamento e o callback efetivo da Meta.
 2. Envie uma mensagem de teste pelo WhatsApp. Confira o recebimento no
    Inbox HubSpot e responda até observar a entrega no destinatário.
-3. Se habilitou o Inbox web, valide carteira, acesso direto às rotas e
-   edição dos campos permitidos nos quatro objetos. Use outro atendente
-   sem vínculo para testar a recusa. Quando Leads estiver indisponível,
-   confirme que histórico, envio e demais objetos seguem disponíveis.
-4. Verifique card, templates, voz e workflows somente se as funções estiverem
+3. Verifique card, templates, voz e workflows somente se as funções estiverem
    habilitadas. Registre testes locais, chamadas isoladas e aceite integrado
    em [docs/status.md](../../../docs/status.md).

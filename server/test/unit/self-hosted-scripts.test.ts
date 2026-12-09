@@ -1,6 +1,5 @@
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
-import { createHash } from "node:crypto";
 import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -74,21 +73,4 @@ test.each([
     expect(result.stderr).toBe("Informe uma origem HTTPS, sem credenciais, caminho, query ou fragmento.\n");
     expect(readFileSync(manifest, "utf8")).toBe(before);
   });
-});
-
-test("issues an individual random Inbox key and a matching configuration entry", () => {
-  const run = () => runScript("generate-inbox-key", tmpdir(), "123");
-  const first = run();
-  expect(first.status, first.stderr).toBe(0);
-  const [secret, entry] = first.stdout.trim().split("\n");
-  expect(secret).toMatch(/^[a-f0-9]{64}$/);
-  expect(entry).toBe("123:" + createHash("sha256").update(secret!).digest("hex"));
-  expect(run().stdout.split("\n")[0]).not.toBe(secret);
-});
-
-test("rejects an invalid HubSpot user ID without issuing a key", () => {
-  const result = runScript("generate-inbox-key", tmpdir(), "001");
-  expect(result.status).toBe(1);
-  expect(result.stderr).toBe("Informe um ID de usuário HubSpot válido.\n");
-  expect(result.stdout).toBe("");
 });

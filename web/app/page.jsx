@@ -5,7 +5,7 @@ import { Wordmark } from "./wordmark";
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const { operatorName, webInboxEnabled } = await getInstance();
+  const { operatorName } = await getInstance();
 
   return (
     <>
@@ -14,9 +14,6 @@ export default async function Home() {
         <nav aria-label="Navegação principal">
           <a href="#produto">Produto</a><a href="#instalacao">Instalação</a>
         </nav>
-        {webInboxEnabled
-          ? <a className="text-link" href="/inbox">Abrir Inbox web</a>
-          : <span>Inbox web {webInboxEnabled === null ? "indisponível" : "desabilitado"}</span>}
       </header>
       <main>
         <section className="hero shell">

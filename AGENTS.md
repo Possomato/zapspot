@@ -6,9 +6,9 @@ app OAuth HubSpot, app Meta e número WhatsApp. O runtime preserva o isolamento
 por tenant. Use o [guia de instalação](docs/self-hosting.md) para configurar a
 instância e seus apps.
 
-A equipe recebe e responde pelo Inbox da HubSpot. O Inbox web opcional também
-permite atendimento e edição de campos do CRM por carteira. Instagram Direct
-e Facebook Messenger ficam para uma decisão futura do Boni.
+A equipe recebe e responde pelo Inbox da HubSpot e pode usar o card do CRM
+e os workflows da HubSpot. Instagram Direct e Facebook Messenger ficam para
+uma decisão futura do Boni.
 
 Dono do projeto: Boni, dev HubSpot (Node.js/TypeScript). Respostas em pt-BR, concisas e
 decisivas. Código, nomes de arquivos e identificadores em inglês.

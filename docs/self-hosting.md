@@ -159,7 +159,7 @@ docker compose -f docker-compose.self-hosted.yml ps -a
 2. Abra `/onboarding` pela origem HTTPS e entre com o usuário `admin`. Autorize
    o app HubSpot no portal configurado com um super admin ou usuário com
    permissão para instalar apps. Para usar anexos e espelhar áudio, conceda
-   `files.read` e `files.write`. Para usar Leads, conceda os escopos opcionais.
+   `files.read` e `files.write`. Para usar o card de Leads, conceda `crm.objects.leads.read` quando disponível.
 3. Na etapa WhatsApp, informe os IDs do portfólio, da WABA e do número, e o token
    de usuário do sistema administrador emitido para o app da empresa. Atribua
    a WABA e as permissões `whatsapp_business_messaging`,
@@ -167,52 +167,32 @@ docker compose -f docker-compose.self-hosted.yml ps -a
    se o número já exigir verificação em duas etapas. Sem PIN prévio, o
    assistente pode gerar um durante o registro. Para reconectar, use os mesmos
    ativos. [Permissões da Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/permissions).
-4. Escolha o Inbox da HubSpot. A conta de canal ligada a esse Inbox faz parte
-   do fluxo de mensagens mesmo quando a equipe usa o Inbox web do ZapSpot.
-   Confira os estados do assistente e faça o teste de ida e volta abaixo.
+4. Escolha o Inbox da HubSpot para receber as mensagens do canal. Confira
+   os estados do assistente e faça o teste de ida e volta abaixo.
 
-## 4. Habilite o Inbox web se a equipe for usá-lo
+## 4. Configure o card do CRM e os workflows opcionais
 
-Defina `ZAPSPOT_INBOX_PORTAL` como o mesmo portal do assistente,
-`HUBSPOT_CONTACT_CARD_ENABLED=true` e `WHATSAPP_MEDIA_ENABLED=true`. Use os
-adapters reais e mantenha o App ID e a origem HTTPS do passo anterior. Essas
-dependências fornecem histórico, templates e áudio ao Inbox. Para exibir o card
-no CRM também, adicione o card ZapSpot ao layout de Contatos na HubSpot.
-
-Em um terminal privado, emita uma chave por pessoa, usando seu ID de **usuário
-HubSpot** (diferente do ID de proprietário):
-
-```sh
-npm run --silent inbox:key -- 123456
-```
-
-Envie a primeira linha (chave) ao atendente por um canal privado. Cadastre a
-segunda linha (`userId:hash`) em `ZAPSPOT_INBOX_USERS`, com vírgulas entre
-entradas. Para revogar remova a entrada. Para trocar uma chave gere outra para
-o mesmo usuário e substitua a entrada. Aplique alterações de `.env` com
-`docker compose -f docker-compose.self-hosted.yml up -d`.
-
-O atendente usa ID e chave em `/inbox` e vê os contatos da sua carteira. Gestores
-configurados em `HUBSPOT_CONTACT_CARD_MANAGERS` (`portalId:userId`, separados
-por vírgulas) têm acesso ao portal do Inbox e podem trocar o proprietário do
-contato ou da empresa. Conceda acesso somente a pessoas autorizadas a editar o
-CRM associado à sua carteira. O ZapSpot usa seu próprio controle de acesso e
-o token OAuth do portal. As permissões individuais do CRM da HubSpot continuam
-a valer na interface da HubSpot. Consulte [campos, permissões e reautorização](inbox-crm.md).
+Ative `HUBSPOT_CONTACT_CARD_ENABLED=true` e adicione o card ZapSpot ao layout do
+CRM na HubSpot. Mantenha os adapters reais, o App ID e a origem HTTPS do passo
+anterior. Para anexos e gravação pelo card, ligue `WHATSAPP_MEDIA_ENABLED=true`
+e confira os escopos Files do portal. A sessão HubSpot assina o acesso ao card.
+O ZapSpot revalida a carteira por proprietário do contato. Gestores em
+`HUBSPOT_CONTACT_CARD_MANAGERS` (`portalId:userId`, separados por vírgulas)
+podem acessar os contatos do seu portal. Na caixa de entrada, use a atribuição
+e as permissões de usuários e equipes da HubSpot.
 
 ### Limites das integrações
 
-- O telefone do contato é somente leitura no Inbox. Criação, remoção e vínculo
-  dos registros ficam no CRM. Falhas de Leads por escopo ou tier ficam restritas
-  ao painel desse objeto.
 - Texto livre e voz dependem da janela de atendimento da Meta. Use templates
   aprovados e consentimento para iniciar mensagens fora da janela.
 - `HUBSPOT_WORKFLOW_TEMPLATE_PILOT_PORTAL` habilita o worker de ações para o portal
   indicado. Cada ação ainda precisa ser configurada e testada na HubSpot.
-- O espelhamento de texto do card e dos workflows depende do portal do Inbox web
-  ou de `HUBSPOT_OUTBOUND_MIRROR_CONTACT` (`portalId:contactId`). Para áudio, use
-  a pasta privada provisionada se disponível ou a pasta indicada em
-  `ZAPSPOT_INBOX_AUDIO_MIRROR_FOLDER_ID` com a autorização Files do portal.
+- Com card ou workflows ativos, o worker espelha as saídas no Inbox nativo
+  do portal único definido em `HUBSPOT_SITE_ALLOWED_PORTALS`. A configuração
+  legada `HUBSPOT_OUTBOUND_MIRROR_CONTACT` (`portalId:contactId`) também permite
+  espelhar texto e templates de um contato. Para mídia, use a pasta privada
+  provisionada ou a pasta legada indicada em `ZAPSPOT_INBOX_AUDIO_MIRROR_FOLDER_ID`
+  com a autorização Files do mesmo portal.
   Reabertura de thread e atualização de propriedades ficam limitadas aos
   contatos indicados em `HUBSPOT_REOPEN_THREAD_CONTACT` e
   `HUBSPOT_ZAPSPOT_PROPERTY_CONTACT`.
@@ -224,10 +204,9 @@ a valer na interface da HubSpot. Consulte [campos, permissões e reautorização
    janela de atendimento e confirme a entrega no telefone. O retorno de um ID
    de mensagem pela Meta comprova aceitação, e o webhook `delivered` ou o
    aparelho confirma entrega.
-2. Se usar o Inbox web, atribua o contato ao atendente de teste e abra a mesma
-   conversa. Teste leitura, resposta, edição de um campo e recarga. Com um
-   segundo atendente sem vínculo, verifique que o contato e seus associados
-   ficam inacessíveis, inclusive por URL direta.
+2. Se habilitou o card, abra o registro como o proprietário do contato e
+   confira o histórico e o envio. Teste também com um usuário fora da carteira.
+   Confira se uma saída do card aparece no mesmo thread do Inbox nativo.
 3. Valide cada fluxo opcional que habilitou. O checklist do assistente confirma
    configuração. O aceite ponta a ponta depende dos testes acima.
 
@@ -237,7 +216,7 @@ a valer na interface da HubSpot. Consulte [campos, permissões e reautorização
 | Instalação OAuth recusada | Conta de teste permitida, App ID, callback HTTPS idêntico, portal permitido e escopos do manifesto. Se mudou escopos, publique o manifesto e reautorize. |
 | Assistente sem Inbox para escolher | Canal no app certo, número conectado e Inbox de conversas no portal autorizado. |
 | Mensagem não chega | Verificação e assinatura do webhook, campo `messages`, overrides Meta, conta de canal, fila e recibo de entrega. |
-| Inbox web desabilitado ou falha ao iniciar | Portal, usuários, card, mídia, adapters reais e credenciais do app. Se só Leads falhar, confira tier e escopos. |
+| Card sem histórico | Card instalado no layout, origem HTTPS, App ID, proprietário ou gestor e adapters reais. Se só o card de Leads falhar, confira plano e escopo de leitura. |
 
 ### Backups e atualizações
 

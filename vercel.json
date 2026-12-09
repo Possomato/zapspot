@@ -24,10 +24,6 @@
     { "source": "/health", "destination": { "service": "backend" } },
     { "source": "/ready", "destination": { "service": "backend" } },
     { "source": "/health/sync", "destination": { "service": "backend" } },
-    { "source": "/inbox", "destination": { "service": "backend" } },
-    { "source": "/api/inbox/:path*", "destination": { "service": "backend" } },
-    { "source": "/site/inbox.js", "destination": { "service": "backend" } },
-    { "source": "/site/inbox.css", "destination": { "service": "backend" } },
     { "source": "/(.*)", "destination": { "service": "web" } }
   ]
 }

@@ -1,26 +1,21 @@
 # ZapSpot — estado atual
 
-Última atualização: 2026-12-09. Escopo atual: WhatsApp Cloud API, Inbox web do ZapSpot e Inbox da HubSpot.
+Última atualização: 2026-12-09. Escopo atual: WhatsApp Cloud API, Inbox da HubSpot, card CRM e workflows.
 Instagram Direct e Facebook Messenger estão fora desta etapa.
 
 ## Onde paramos
 
-**Branch de desenvolvimento com Inbox web, 2026-12-09.** A variante com
-Inbox web preserva o assistente self-hosted, a edição de CRM em quatro
-objetos, o Compose independente, o README, os utilitários de instalação e a
-licença MIT. Boni solicitou que a versão principal seja preparada sem Inbox
-web, preservando esta variante em branch de desenvolvimento.
-[Guia da variante](self-hosting.md) · [Política do CRM](inbox-crm.md).
+**Distribuição self-hosted, 2026-12-09.** A versão principal usa o Inbox nativo
+da HubSpot, os cards de CRM e os workflows. Inclui assistente local, Compose,
+guia de instalação e licença MIT. A variante com a interface externa e o
+editor de CRM segue no branch `dev-inbox-web`.
+[Guia da versão principal](self-hosting.md).
 
-**Local:** as fixtures do navegador cobriram edição e recarga dos quatro
-objetos, transição entre conversas, falha parcial de Leads e layouts estreito
-e desktop. Os 12 testes dos utilitários passaram e os arquivos Compose
-e CI foram lidos por parser YAML. Um checkout de verificação instalou as
-dependências do servidor com `npm ci`. Docker indisponível neste host.
-**Chamadas reais e ponta a ponta:** a reformulação não foi validada em contas
-externas. A evidência abaixo se refere ao piloto anterior. **Próximo passo:**
-revisar a variante de desenvolvimento e preparar a principal com o Inbox
-nativo da HubSpot.
+**Local:** testes e builds registrados abaixo.
+**Chamadas reais e ponta a ponta:** falta validar esta distribuição em um
+portal e número de teste. A evidência abaixo se refere ao piloto anterior.
+**Próximo passo:** instalar em HTTPS, autorizar os apps de teste pelo
+assistente e confirmar uma mensagem e sua resposta no Inbox nativo.
 
 **Piloto migrado para a VPS (Dokploy) em 2026-12-04, aceite pendente.** Origem:
 `https://zapspot.pingodeluz.com`. Corte (UTC): worker da Vercel escalado a zero
@@ -234,40 +229,6 @@ para a entrada de texto, com ambos na mesma conversa. O worker publicou a
 cópia no Inbox sem novo envio à Meta. Mídias antigas e textos anteriores sem
 publicação seguem no histórico do card. Próximo passo para ampliar a paridade:
 validar mídia e decidir se o piloto precisa de migração do histórico.
-
-**MVP do Inbox web disponível localmente em 2026-12-04.** O site é a tela principal
-dos vendedores no desenho do piloto. A rota `/inbox` oferece acesso individual,
-carteira por proprietário do contato, histórico e envio de texto, modelos e gravação
-com prévia. Reusa o histórico e os serviços do card. Com a configuração de Inbox
-ativa, o worker publica texto e templates no Inbox da HubSpot e pode publicar notas
-de voz em uma pasta privada autorizada. O fluxo de saída que já existia no Inbox da
-HubSpot continua disponível. O MVP não sincroniza atribuição ou fechamento entre telas.
-
-**Painel visual do CRM.** O Inbox exibe cards recolhíveis de Contato, Negócios, Leads
-e Empresa para a conversa aberta. No desktop ficam na coluna direita. Em tela estreita,
-abrem por **Dados do CRM**. A demonstração usa registros fictícios por conversa, e a
-sessão integrada só mostra nome e telefone já disponíveis. A interface está em leitura.
-O navegador local confirmou o layout desktop, a troca de contato, o estado sem negócio
-e a navegação em tela estreita. Para a etapa funcional, validar as associações e as
-propriedades editáveis no portal de teste antes de habilitar escrita na HubSpot.
-Os nomes dos quatro tipos de registro abrem seus detalhes em nova aba na demonstração.
-O navegador confirmou os quatro destinos e abriu um negócio com etapa e valor. Na
-sessão integrada, o nome do contato abre seu registro na HubSpot quando a URL está disponível.
-O Inbox usa fundos neutros cinza e branco, com verde nos botões e indicadores.
-A paleta foi conferida no navegador local com uma conversa aberta.
-
-**Local.** Passaram 157 testes com Postgres isolado, os typechecks e o build. O navegador
-conferiu login, conversa, texto e template na demonstração. Uma requisição HTTP local com
-áudio sintético confirmou download autenticado, rejeição em janela fechada e repetição
-sem duplicata. As chamadas da HubSpot e da Meta usaram adapters ou servidores fake.
-
-**Próximo aceite ponta a ponta.** No portal e número de teste, habilitar os usuários
-autorizados e `files.write` para o espelhamento opcional de voz. Receber texto para abrir a
-conversa, gravar pelo microfone do navegador, confirmar uma única entrega na Meta e
-conferir a reprodução no mesmo thread da HubSpot. A captura ao vivo, o OAuth com
-`files.write` e a renderização do arquivo privado no Inbox ainda não foram validados.
-Áudio recebido aparece no site e no card. O espelhamento de mídia recebida à HubSpot
-fica pendente. [Roteiro do Inbox web](../server/scripts/smoke/README.md#inbox-web-do-zapspot).
 
 **Fase 3 validada ponta a ponta para texto no ambiente de teste em 2026-11-28.** Uma mensagem
 real do WhatsApp chegou ao Inbox Comercial da HubSpot pelo ZapSpot. A resposta foi enviada
@@ -845,7 +806,7 @@ API `2026-09` exclui explicitamente o envio pelo WhatsApp conectado à HubSpot.
 O cliente pode conectar o próprio número pelo fluxo da HubSpot, sem depender do
 App Review do app Meta do ZapSpot. O número continua sujeito aos requisitos da
 Meta. Atendimento humano, mídia e workflows de templates podem rodar na HubSpot.
-O envio a partir do card e do Inbox web, assim como o workflow de texto livre,
+O envio a partir do card, assim como o workflow de texto livre,
 continuam dependendo de uma API de mensageria externa ao canal nativo. O card
 pode ser avaliado para leitura com `conversations.read` e `conversation.newMessage`.
 A disponibilidade efetiva de anexos, autoria e recibos por mensagem nativa segue
@@ -860,8 +821,8 @@ deste piloto depende de confirmação da 360dialog. A Twilio exige o programa
 para ISVs que integram clientes. A Meta mantém verificação da empresa e App
 Review no fluxo do próprio app, inclusive com Solution Partner.
 
-**Recorte comercial e próximo teste.** Para vendas e prospecção, comparar o Inbox
-de Conversas e os registros de Contato e Negócio com o Inbox web do ZapSpot.
+**Recorte comercial e próximo teste.** Para vendas e prospecção, validar a triagem
+no Inbox de Conversas e o atendimento pelo card nos registros de Contato e Negócio.
 A HubSpot permite restringir a caixa a usuários ou equipes e atribuir conversas.
 O isolamento por proprietário do contato ainda precisa de teste. As sequências
 nativas oferecem tarefa manual e o envio automático de templates acontece em
@@ -904,10 +865,6 @@ template ou botão de resposta rápida.
 [Ações de workflow](https://knowledge.hubspot.com/workflows/choose-your-workflow-actions#crm-actions) ·
 [Gatilhos](https://knowledge.hubspot.com/workflows/set-event-enrollment-triggers) ·
 [Cálculos](https://knowledge.hubspot.com/properties/create-calculation-properties).
-
-Em 2026-12-04, Boni confirmou o Inbox web do ZapSpot como tela principal dos vendedores.
-O MVP usa o proprietário do contato na HubSpot para a carteira. O Inbox da HubSpot pode
-acompanhar o histórico. A operação simultânea de respostas ainda não foi testada nesse MVP.
 
 Inbox da HubSpot e card do registro cobrem as duas rotinas do piloto. O vendedor trabalha
 no CRM e a equipe pode usar a caixa de entrada para triagem. Ainda não há evidência para

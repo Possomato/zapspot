@@ -34,8 +34,6 @@ const envSchema = z.object({
   HUBSPOT_SITE_ALLOWED_PORTALS: z.string().regex(/^(?:[1-9]\d{0,18})?$/).default(""),
   ZAPSPOT_ADMIN_PASSWORD: z.string().default(""),
   ZAPSPOT_OPERATOR_NAME: z.string().trim().max(200).default(""),
-  ZAPSPOT_INBOX_PORTAL: z.string().regex(/^(?:[1-9]\d{0,18})?$/).default(""),
-  ZAPSPOT_INBOX_USERS: z.string().regex(/^(?:[1-9]\d{0,18}:[a-f0-9]{64}(?:,[1-9]\d{0,18}:[a-f0-9]{64})*)?$/).default(""),
   ZAPSPOT_INBOX_AUDIO_MIRROR_PORTAL: z.string().regex(/^(?:[1-9]\d{0,18})?$/).default(""),
   ZAPSPOT_INBOX_AUDIO_MIRROR_FOLDER_ID: z.string().regex(/^(?:[1-9]\d{0,18})?$/).default(""),
   HUBSPOT_APP_ID: z.string().optional(),
@@ -80,9 +78,6 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     }
     if (!env.HUBSPOT_SITE_ALLOWED_PORTALS) {
       throw new Error("HUBSPOT_SITE_ALLOWED_PORTALS must identify one portal when onboarding is enabled");
-    }
-    if (env.ZAPSPOT_INBOX_PORTAL && env.ZAPSPOT_INBOX_PORTAL !== env.HUBSPOT_SITE_ALLOWED_PORTALS) {
-      throw new Error("ZAPSPOT_INBOX_PORTAL must match the onboarding portal");
     }
   }
   return env;
